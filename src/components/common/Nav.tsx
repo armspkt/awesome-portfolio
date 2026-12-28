@@ -1,92 +1,19 @@
-import Link from 'next/link'
-import styled from 'styled-components'
-import media from 'styled-media-query'
-import IconButton from '@mui/material/IconButton'
-import SaveAltIcon from '@mui/icons-material/SaveAlt'
-
-const NavStyle = styled.nav`
-  color: white;
-  font-weight: 300;
-  font-size: 1.5rem;
-  position: fixed;
-  width: 100%;
-  z-index: 999;
-
-  /* ${media.lessThan('small')`
-    overflow: scroll;
-  `}; */
-`
-
-const NavContent = styled.div`
-  margin: 0 auto;
-  max-width: 980px;
-  padding: 0;
-  position: relative;
-  padding-left: calc(max(22px, env(safe-area-inset-left)));
-  padding-right: calc(max(22px, env(safe-area-inset-right)));
-
-  ${media.lessThan('medium')`
-    padding: 0 4vw;
-  `};
-`
-
-const NavUlStyle = styled.ul`
-  cursor: default;
-  margin: 0;
-  padding: 0;
-  width: auto;
-  height: 70px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  user-select: none;
-  list-style: none;
-`
-
-const NavLiStyle = styled.li`
-  cursor: pointer;
-  padding: 10px;
-`
-
-const Nav = () => (
-  <>
-    <NavStyle>
-      <NavContent>
-        <NavUlStyle>
-          {/* <Link href="/" passHref>
-            <NavLiStyle>Home</NavLiStyle>
-          </Link>
-          <Link href="/about" passHref>
-            <NavLiStyle>About</NavLiStyle>
-          </Link>
-          <Link href="/skill" passHref>
-            <NavLiStyle>Skills</NavLiStyle>
-          </Link>
-          <Link href="/experience" passHref>
-            <NavLiStyle>Experience</NavLiStyle>
-          </Link>
-          <Link href="/" passHref>
-            <NavLiStyle>Blog</NavLiStyle>
-          </Link>
-          <Link href="/" passHref>
-            <NavLiStyle>React Playground</NavLiStyle>
-          </Link> */}
-          <NavLiStyle style={{ marginLeft: 'auto' }}>
-            <Link
-              prefetch={false}
-              href="/static/supakorn-thongtra.pdf"
-              passHref
-              target="_blank"
-            >
-              <IconButton aria-label="SaveAlt">
-                <SaveAltIcon htmlColor="white" fontSize="large" />
-              </IconButton>
-            </Link>
-          </NavLiStyle>
-        </NavUlStyle>
-      </NavContent>
-    </NavStyle>
-  </>
-)
-
-export default Nav
+export default function Nav() {
+  return (
+    <nav aria-label="Portfolio" className="fixed inset-x-0 top-0 z-10">
+      <div className="mx-auto flex h-[70px] max-w-[980px] items-center justify-end pr-[max(4vw,env(safe-area-inset-right))] min-[768px]:pr-[max(22px,env(safe-area-inset-right))]">
+        <a
+          href="/static/supakorn-thongtra.pdf"
+          target="_blank"
+          rel="noopener"
+          aria-label="Open résumé PDF in a new tab"
+          className="mr-2.5 rounded-full p-2 text-white hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[35px]">
+            <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2ZM13 12.17l2.59-2.58L17 11l-5 5-5-5 1.41-1.41L11 12.17V3h2v9.17Z" />
+          </svg>
+        </a>
+      </div>
+    </nav>
+  )
+}

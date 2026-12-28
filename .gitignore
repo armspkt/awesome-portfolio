@@ -29,5 +29,5 @@ yarn-error.log*
 
 .vercel
 
-/public/service-worker.js
-/public/workbox*
+# TypeScript
+*.tsbuildinfo

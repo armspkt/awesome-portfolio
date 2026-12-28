@@ -2,71 +2,29 @@
   "name": "awesome-portfolio",
   "version": "1.0.0",
   "license": "MIT",
-  "scripts": {
-    "precommit": "lint-staged",
-    "dev": "next",
-    "build": "next build",
-    "postbuild": "next-sitemap",
-    "start": "next start",
-    "export": "NEXT_EXPORT=true next build && NEXT_EXPORT=true next export",
-    "deploy": "yarn export && firebase deploy",
-    "analyze": "BUNDLE_ANALYZE=both next build",
-    "analyze:server": "BUNDLE_ANALYZE=server next build",
-    "analyze:browser": "BUNDLE_ANALYZE=browser next build"
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": "26.x"
   },
-  "lint-staged": {
-    "src/**/*.{js,json}": [
-      "prettier --write",
-      "git add"
-    ],
-    "{package.json,.prettierrc}": [
-      "prettier --write",
-      "git add"
-    ]
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test"
   },
   "dependencies": {
-    "@emotion/cache": "^11.10.5",
-    "@emotion/react": "^11.10.5",
-    "@emotion/server": "^11.10.0",
-    "@emotion/styled": "^11.10.5",
-    "@marsidev/react-turnstile": "^0.0.7",
-    "@mui/icons-material": "^5.11.0",
-    "@mui/material": "^5.11.8",
-    "framer-motion": "^9.0.2",
-    "lax.js": "^2.0.3",
-    "next": "^13.1.6",
-    "next-pwa": "^5.6.0",
-    "next-seo": "^5.15.0",
-    "next-sitemap": "^3.1.50",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-error-boundary": "^3.1.4",
-    "react-intersection-observer": "^9.4.1",
-    "react-overdrive": "^0.0.10",
-    "react-plx": "^2.0.1",
-    "react-progressive-image": "^0.6.0",
-    "react-query": "^3.39.3",
-    "styled-components": "^5.3.6",
-    "styled-media-query": "^2.1.2",
-    "typed.js": "^2.0.12",
-    "vconsole": "^3.15.0"
+    "@marsidev/react-turnstile": "1.7.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/material-ui": "^0.21.12",
-    "@types/next": "^9.0.0",
-    "@types/node": "^18.13.0",
-    "@types/react": "^18.0.27",
-    "@types/react-dom": "^18.0.10",
-    "@types/styled-components": "^5.1.26",
-    "babel-plugin-styled-components": "^2.0.7",
-    "eslint": "^8.33.0",
-    "eslint-config-next": "^13.1.6",
-    "husky": "^8.0.3",
-    "lint-staged": "^13.1.1",
-    "prettier": "^2.8.4",
-    "typescript": "^4.9.5"
-  },
-  "engines": {
-    "node": "^18.x"
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2"
   }
 }

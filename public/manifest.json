@@ -3,11 +3,11 @@
   "short_name": "ArmSpkT",
   "description": "Portfolio of Supakorn Thongtra",
   "icons": [
-    { "src": "/static/armmm-400.webp", "sizes": "400x400", "type": "image/webp" },
-    { "src": "/static/armmm-800.webp", "sizes": "800x800", "type": "image/webp" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ],
-  "theme_color": "#2196f3",
-  "background_color": "#ffffff",
+  "theme_color": "#85bcdc",
+  "background_color": "#85bcdc",
   "start_url": "/",
   "display": "standalone"
 }

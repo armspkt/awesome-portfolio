@@ -7,7 +7,13 @@ import './globals.css'
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   authors: [{ name: 'Supakorn Thongtra' }],
-  icons: { icon: '/favicon.ico' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico?v=2', sizes: '16x16 32x32 48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml', sizes: 'any' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
   manifest: '/manifest.json',
   verification: { google: 'tSFXXxeK1C4D-BZuHfJSc0nbyPqDTB7U60rXqIn9MOE' },
   facebook: { appId: '1980447875380995' },

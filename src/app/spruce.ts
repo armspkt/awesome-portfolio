@@ -2,8 +2,11 @@ import { MathUtils, Vector3 } from 'three/webgpu'
 
 // Keep the silhouette stable across reloads and draw the whole tree in one mesh.
 export function spruce() {
-  const positions: number[] = []
-  const colors: number[] = []
+  // Each shoot writes three XYZ vertices and their RGB values.
+  let positions = new Float32Array(640_000)
+  let colors = new Float32Array(positions.length)
+  let cursor = 0
+  const edgePoint = new Vector3()
   let seed = 153
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const up = new Vector3(0, 1, 0)
@@ -12,14 +15,24 @@ export function spruce() {
   const snow = [0.81, 0.92, 1]
 
   function vertex(point: Vector3, color: number[], light: number) {
-    positions.push(point.x, point.y, point.z)
-    colors.push(color[0] * light, color[1] * light, color[2] * light)
+    if (cursor + 3 > positions.length) {
+      const next = new Float32Array(positions.length * 2)
+      const rgb = new Float32Array(next.length)
+      next.set(positions)
+      rgb.set(colors)
+      positions = next
+      colors = rgb
+    }
+    point.toArray(positions, cursor)
+    colors[cursor++] = color[0] * light
+    colors[cursor++] = color[1] * light
+    colors[cursor++] = color[2] * light
   }
 
   // Each tapered shoot has a shaded base and a lighter, exposed tip.
   function shoot(base: Vector3, end: Vector3, axis: Vector3, width: number, color: number[], light: number) {
-    vertex(base.clone().addScaledVector(axis, -width), color, light * 0.55)
-    vertex(base.clone().addScaledVector(axis, width), color, light)
+    vertex(edgePoint.copy(base).addScaledVector(axis, -width), color, light * 0.55)
+    vertex(edgePoint.copy(base).addScaledVector(axis, width), color, light)
     vertex(end, color, light * 1.15)
   }
 
@@ -94,5 +107,5 @@ export function spruce() {
     shoot(base, tip, up, 0.016, needles, 0.75 + random() * 0.6)
     shoot(tip, base.clone().addScaledVector(up, 0.026), up, 0.01, snow, 1)
   }
-  return { positions: new Float32Array(positions), colors: new Float32Array(colors) }
+  return { positions: positions.subarray(0, cursor), colors: colors.subarray(0, cursor) }
 }

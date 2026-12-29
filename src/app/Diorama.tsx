@@ -41,18 +41,25 @@ function build(make: (m: Terrain) => void) {
 
 const vehicles = { tram, taxi }
 // A rigid streetcar spans the chord between its two bogies.
-function vehiclePose(name: keyof typeof vehicles, x: number) {
+function updatePose(name: keyof Traffic, vehicle: Traffic[keyof Traffic]) {
+  const { x } = vehicle
   const lane = headlights[name].lane
   const slope = roadSlope(x, wheelSpecs[name].bendWidth)
-  if (name === 'taxi') return { z: lane + roadOffset(x, wheelSpecs.taxi.bendWidth), yaw: Math.atan(slope) }
+  if (name === 'taxi') {
+    vehicle.z = lane + roadOffset(x, wheelSpecs.taxi.bendWidth)
+    vehicle.yaw = Math.atan(slope)
+    return
+  }
   const axles = wheelSpecs.tram.axles
   const half = (axles[2] + axles[3]) / (2 * Math.hypot(1, slope))
   const left = roadOffset(x - half)
   const right = roadOffset(x + half)
-  return { z: lane + (left + right) / 2, yaw: Math.atan2(right - left, 2 * half) }
+  vehicle.z = lane + (left + right) / 2
+  vehicle.yaw = Math.atan2(right - left, 2 * half)
 }
 
-type Traffic = Record<keyof typeof vehicles, { x: number; angle: number }>
+type Traffic = Record<keyof typeof vehicles, { x: number; angle: number; z: number; yaw: number }>
+const vehicleNames = ['tram', 'taxi'] as const
 
 // Two-second samples from 00:18–00:36, then ease back through blue to close the loop.
 const cycle = [
@@ -105,20 +112,18 @@ function Model({
     const dt = Math.min(0.05, delta)
     if (!paused && !still) u.time.value += dt
     u.night.value = still ? +dark : MathUtils.damp(u.night.value, +dark, 5, dt)
-    if (Math.abs(u.night.value - +dark) > 0.001) invalidate()
+    if (paused && Math.abs(u.night.value - +dark) > 0.001) invalidate()
     if (place === 'nikka') {
       if (moving) {
-        const { x } = traffic[moving]
-        const { z, yaw } = vehiclePose(moving, x)
+        const { x, z, yaw } = traffic[moving]
         mesh.current.position.set(x, 0, z)
         mesh.current.rotation.y = -yaw
         // Inside and outside tires travel different distances through a bend.
         const offset = moving === 'taxi' ? (0.2625 * yaw) / wheelSpecs.taxi.radius : 0
         u.angles.value.set(traffic[moving].angle + offset, traffic[moving].angle - offset)
       } else {
-        for (const name of ['tram', 'taxi'] as const) {
-          const { x } = traffic[name]
-          const { z, yaw } = vehiclePose(name, x)
+        for (const name of vehicleNames) {
+          const { x, z, yaw } = traffic[name]
           u.poses[name].value.set(x, z, yaw)
         }
       }
@@ -154,7 +159,11 @@ export default function Diorama(props: Props) {
   const city = props.place === 'nikka'
   const [color] = useState(backlight)
   const elapsed = useRef(0)
-  const [traffic] = useState<Traffic>(() => ({ tram: { x: 0, angle: 0 }, taxi: { x: 2.6, angle: 0 } }))
+  const [traffic] = useState<Traffic>(() => {
+    const initial = { tram: { x: 0, angle: 0, z: 0, yaw: 0 }, taxi: { x: 2.6, angle: 0, z: 0, yaw: 0 } }
+    if (city) for (const name of vehicleNames) updatePose(name, initial[name])
+    return initial
+  })
   useFrame(
     ({ size }, delta) => {
       if (!city || props.paused || props.still) return
@@ -165,7 +174,7 @@ export default function Diorama(props: Props) {
       // Wrap past the frame, including the vehicle length and camera drift.
       const edge = (4.2 * size.width) / size.height + 1.8
       const dt = Math.min(0.05, delta)
-      for (const name of ['tram', 'taxi'] as const) {
+      for (const name of vehicleNames) {
         const wheel = wheelSpecs[name]
         const vehicle = traffic[name]
         const distance = wheel.speed * dt
@@ -174,6 +183,7 @@ export default function Diorama(props: Props) {
         vehicle.angle = (vehicle.angle - distance / wheel.radius) % (2 * Math.PI)
         if (vehicle.x < -edge) vehicle.x += 2 * edge
         if (vehicle.x > edge) vehicle.x -= 2 * edge
+        updatePose(name, vehicle)
       }
     },
     { priority: 1 },

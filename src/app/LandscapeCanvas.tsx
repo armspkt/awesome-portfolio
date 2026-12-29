@@ -1,4 +1,4 @@
-import Diorama from './Diorama'
+import dynamic from 'next/dynamic'
 import type { SceneId } from './Snow'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
@@ -32,6 +32,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
+
+const Diorama = dynamic(() => import('./Diorama'), { ssr: false })
 
 function landscapeNodes(buffer: RenderTarget, dark: boolean) {
   const night = uniform(Number(dark)),
@@ -74,7 +76,7 @@ function landscapeNodes(buffer: RenderTarget, dark: boolean) {
   return { night, aspect, ground, snow, crop, pine, tint: vec4(attribute('color', 'vec3'), 1) }
 }
 
-function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: SceneId }) {
+function Landscape({ dark, still, id, paused }: { dark: boolean; still: boolean; id: SceneId; paused: boolean }) {
   const visible = id === 'tree'
   const [tree] = useState(spruce)
   // Supersample only the tree. Its framing is independent of the viewport width.
@@ -97,16 +99,14 @@ function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: Sce
   const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
-    if (still || id === 'hills') return
+    if (still || paused || id === 'hills') return
     function move(event: PointerEvent) {
       if (event.pointerType !== 'mouse') return
       target.current.x = (event.clientX / innerWidth - 0.5) * 1.1
       target.current.y = 1.96 + (0.5 - event.clientY / innerHeight) * 0.26
-      invalidate()
     }
     function reset() {
       target.current = { x: 0, y: 1.96 }
-      invalidate()
     }
     window.addEventListener('pointermove', move)
     document.documentElement.addEventListener('pointerleave', reset)
@@ -114,28 +114,26 @@ function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: Sce
       window.removeEventListener('pointermove', move)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [invalidate, still, id])
+  }, [paused, still, id])
 
   useFrame(({ camera, renderer: gl, scene, size }, delta) => {
     const dt = Math.min(delta, 0.05)
     const p = camera.position
-    if (!visible) needsDraw.current = true
-    if (id === 'hills') {
-      p.set(0, 1.96, 12)
+    const fixed = still || id === 'hills'
+    const x = fixed ? 0 : target.current.x
+    const y = fixed ? 1.96 : target.current.y
+    if ((fixed || !paused) && (p.x !== x || p.y !== y)) {
+      p.x = fixed || Math.abs(x - p.x) < 0.0001 ? x : MathUtils.damp(p.x, x, 4, dt)
+      p.y = fixed || Math.abs(y - p.y) < 0.0001 ? y : MathUtils.damp(p.y, y, 4, dt)
       camera.lookAt(0, 1.96, -2)
-      return
     }
-    p.x = MathUtils.damp(p.x, target.current.x, 4, dt)
-    p.y = MathUtils.damp(p.y, target.current.y, 4, dt)
-    camera.lookAt(0, 1.96, -2)
-    if (!visible) {
-      if (Math.abs(p.x - target.current.x) + Math.abs(p.y - target.current.y) > 0.001) invalidate()
-      return
-    }
+    if (!visible) return
     nodes.aspect.value = size.width / size.height
     // Match the tree's 48% crop, rounding up so a pinch doesn't allocate on every frame.
     const height = MathUtils.clamp(Math.ceil((size.height * gl.getPixelRatio() * 0.48) / 256) * 256, 1024, 2048)
-    if (needsDraw.current || buffer.height !== height || closeup.position.distanceToSquared(p) > 1e-9) {
+    const moved = closeup.position.distanceToSquared(p)
+    const settled = p.x === x && p.y === y
+    if (needsDraw.current || buffer.height !== height || moved > (settled ? 0 : 1e-6)) {
       buffer.setSize(height / 2, height)
       closeup.position.copy(p)
       closeup.quaternion.copy(camera.quaternion)
@@ -146,8 +144,7 @@ function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: Sce
     }
     const night = still ? Number(dark) : MathUtils.damp(nodes.night.value, Number(dark), 4, dt)
     nodes.night.value = night
-    if (Math.abs(p.x - target.current.x) + Math.abs(p.y - target.current.y) + Math.abs(night - Number(dark)) > 0.001)
-      invalidate()
+    if (paused && Math.abs(night - Number(dark)) > 0.001) invalidate()
   })
 
   return (
@@ -185,9 +182,27 @@ function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: Sce
 }
 
 // Keep the viewport inside the GPU attachment, including during Safari pinch zoom.
-function ZoomViewport() {
+function ZoomViewport({ id, running }: { id: SceneId; running: boolean }) {
   const size = useThree((state) => state.size)
   const setDpr = useThree((state) => state.setDpr)
+  const [quality, setQuality] = useState(1)
+  const sample = useRef({ elapsed: 0, frames: 0, fast: 0 })
+  useEffect(() => {
+    sample.current = { elapsed: 0, frames: 0, fast: 0 }
+    setQuality(1)
+  }, [id, running, size])
+  useFrame((_, delta) => {
+    if (!running || quality <= 0.65 || delta <= 0 || delta > 0.1) return
+    const stats = sample.current
+    stats.elapsed += delta
+    stats.frames++
+    if (delta < 0.011) stats.fast++
+    if (stats.elapsed < 1.5) return
+    // Detect high refresh from actual frame intervals, not the device model.
+    const target = stats.fast > stats.frames / 3 ? 120 : 60
+    if (stats.frames / stats.elapsed < target * 0.88) setQuality(Math.max(0.65, quality - 0.2))
+    stats.elapsed = stats.frames = stats.fast = 0
+  })
   useEffect(() => {
     const view = window.visualViewport
     function update() {
@@ -198,13 +213,13 @@ function ZoomViewport() {
             devicePixelRatio * (view?.scale ?? 1),
             Math.sqrt(8000000 / (width * height)),
             4096 / Math.max(width, height),
-          ),
+          ) * quality,
         )
     }
     update()
     view?.addEventListener('resize', update)
     return () => view?.removeEventListener('resize', update)
-  }, [size, setDpr])
+  }, [quality, size, setDpr])
   return null
 }
 
@@ -219,10 +234,18 @@ export default function LandscapeCanvas({
   dark: boolean
   still: boolean
 }) {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    const update = () => setHidden(document.hidden)
+    update()
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  const stopped = paused || hidden
   return (
     <Canvas
       dpr={1}
-      frameloop={paused || still ? 'demand' : 'always'}
+      frameloop={hidden ? 'never' : paused || still ? 'demand' : 'always'}
       camera={{ position: [0, 1.96, 12], fov: 34, near: 1, far: 50 }}
       renderer={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       onCreated={({ renderer, webGPUSupported }) => {
@@ -232,10 +255,10 @@ export default function LandscapeCanvas({
         renderer.domElement.dataset.backend = webGPUSupported ? 'webgpu' : 'webgl2'
       }}
     >
-      <ZoomViewport />
-      <Landscape id={id} dark={dark} still={still} />
-      {id !== 'tree' && id !== 'hills' && <Diorama key={id} place={id} dark={dark} paused={paused} still={still} />}
-      {!still && <Particles paused={paused} openSky={id === 'tree' || id === 'hills'} />}
+      <ZoomViewport id={id} running={!stopped && !still} />
+      <Landscape paused={stopped} id={id} dark={dark} still={still} />
+      {id !== 'tree' && id !== 'hills' && <Diorama key={id} place={id} dark={dark} paused={stopped} still={still} />}
+      {!still && <Particles paused={stopped} openSky={id === 'tree' || id === 'hills'} />}
     </Canvas>
   )
 }

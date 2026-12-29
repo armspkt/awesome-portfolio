@@ -1,0 +1,168 @@
+:root:has(.page) {
+  --sky: #85bcdc;
+  --snow: #d2deec;
+  color-scheme: light;
+  background-color: var(--sky);
+}
+
+:root:has(.page[data-theme='dark']) {
+  --sky: #08162f;
+  --snow: #465b7d;
+  color-scheme: dark;
+}
+
+body:has(.page) {
+  background-color: var(--snow);
+}
+
+/* Safari samples solid backgrounds at the two viewport edges independently. */
+@media (pointer: coarse) {
+  body:has(.page)::before,
+  body:has(.page)::after {
+    content: '';
+    position: fixed;
+    inset-inline: 0;
+    height: 12px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  body:has(.page)::before {
+    top: -6px;
+    background-color: var(--sky);
+  }
+
+  body:has(.page)::after {
+    bottom: -6px;
+    background-color: var(--snow);
+  }
+}
+
+.page {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: max(100dvh, 520px);
+  --frame: url('./frame-light.webp');
+  --ink: #192e43;
+  --active: #ffffffa6;
+  color: var(--ink);
+  background: var(--sky);
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -20;
+  background:
+    url('./clouds.svg') 38% center / cover no-repeat,
+    linear-gradient(158deg, #ffffff38, transparent 58%),
+    linear-gradient(#69add4, #9eceec 39%, #d3e6f1 67%);
+}
+
+.hero {
+  position: absolute;
+  top: 30%;
+  width: 100%;
+  translate: 0 -50%;
+  text-align: center;
+}
+
+.name {
+  font-family: Baskerville, 'Times New Roman', serif;
+  font-size: clamp(1.65rem, min(7.6vw, 6svh), 4rem);
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+}
+
+.page[data-theme='dark'] {
+  --frame: url('./frame-dark.webp');
+  --ink: #eef6ff;
+  --active: #ffffff35;
+}
+
+.page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  --moon: 85% 23%;
+  z-index: -15;
+  opacity: 0;
+  background:
+    radial-gradient(circle at var(--moon), #fffbea 0 1.35vmin, transparent 1.48vmin),
+    radial-gradient(circle at var(--moon), #cee3ff42, #cee3ff12 5vmin, transparent 10vmin),
+    radial-gradient(ellipse 70% 16% at 12% 65%, #ffbd8c94, transparent),
+    linear-gradient(#07142df7, #0f2244cd 38%, #40517766 58%, #c28e7e7a 68%);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .page::after {
+    --moon: 84% max(106px, 17%);
+  }
+}
+
+.page[data-theme='dark']::before {
+  filter: brightness(0.43) saturate(1.6);
+}
+
+.page[data-theme='dark']::after {
+  opacity: 1;
+}
+
+.snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -10;
+  background: var(--frame) center / cover no-repeat;
+}
+
+.snow:has(canvas[data-rendered]) {
+  background: none;
+}
+
+.switcher {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.sun, .moon {
+  transform-origin: center;
+}
+
+.moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.25);
+}
+
+.page[data-theme='dark'] .moon {
+  opacity: 1;
+  transform: none;
+}
+
+.page[data-theme='dark'] .sun {
+  opacity: 0;
+  transform: rotate(135deg) scale(0.25);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page, .switcher {
+    transition: color 600ms, background-color 600ms;
+  }
+
+  .page::before, .page::after {
+    transition: filter 900ms, opacity 900ms;
+  }
+
+  .sun, .moon {
+    transition: transform 560ms cubic-bezier(.2,.8,.25,1.25), opacity 320ms;
+  }
+}

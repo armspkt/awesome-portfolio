@@ -1,0 +1,104 @@
+diff --git a/dist/clock.cjs b/dist/clock.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..df0b1571ed2eb72cd9055b3cf914f921d2d6797e
+--- /dev/null
++++ b/dist/clock.cjs
+@@ -0,0 +1,35 @@
++// Keep Fiber's writable elapsedTime for manual frames and reset on frameloop changes.
++module.exports = function createClock(Timer) {
++  const timer = new Timer()
++  return {
++    autoStart: true,
++    running: false,
++    elapsedTime: 0,
++    startTime: 0,
++    oldTime: 0,
++    start() {
++      this.startTime = this.oldTime = performance.now()
++      this.elapsedTime = 0
++      this.running = true
++      timer.reset()
++    },
++    stop() {
++      this.getDelta()
++      this.running = this.autoStart = false
++    },
++    getDelta() {
++      if (!this.running) {
++        if (this.autoStart) this.start()
++        return 0
++      }
++      const delta = timer.update().getDelta()
++      this.elapsedTime += delta
++      this.oldTime += delta * 1000
++      return delta
++    },
++    getElapsedTime() {
++      this.getDelta()
++      return this.elapsedTime
++    },
++  }
++}
+diff --git a/dist/events-0dab3c53.cjs.dev.js b/dist/events-0dab3c53.cjs.dev.js
+index 705fbd514d4207a07fb3c6c28e631903746d5789..1727795de1a56888f09096ca527048561ad7b622 100644
+--- a/dist/events-0dab3c53.cjs.dev.js
++++ b/dist/events-0dab3c53.cjs.dev.js
+@@ -2,6 +2,7 @@
+ 
+ var React = require('react');
+ var THREE = require('three');
++var createClock = require('./clock.cjs');
+ var jsxRuntime = require('react/jsx-runtime');
+ var traditional = require('zustand/traditional');
+ var suspendReact = require('suspend-react');
+@@ -1229,7 +1230,7 @@ const createStore = (invalidate, advance) => {
+       linear: false,
+       flat: false,
+       controls: null,
+-      clock: new THREE__namespace.Clock(),
++      clock: createClock(THREE.Timer),
+       pointer,
+       mouse: pointer,
+       frameloop: 'always',
+diff --git a/dist/events-98e95d43.cjs.prod.js b/dist/events-98e95d43.cjs.prod.js
+index c265e9e358f1fd6d7155216b013471ab445b9ce4..844a3968f625d42b38ac4dc9d762d060225844f5 100644
+--- a/dist/events-98e95d43.cjs.prod.js
++++ b/dist/events-98e95d43.cjs.prod.js
+@@ -2,6 +2,7 @@
+ 
+ var React = require('react');
+ var THREE = require('three');
++var createClock = require('./clock.cjs');
+ var jsxRuntime = require('react/jsx-runtime');
+ var traditional = require('zustand/traditional');
+ var suspendReact = require('suspend-react');
+@@ -1229,7 +1230,7 @@ const createStore = (invalidate, advance) => {
+       linear: false,
+       flat: false,
+       controls: null,
+-      clock: new THREE__namespace.Clock(),
++      clock: createClock(THREE.Timer),
+       pointer,
+       mouse: pointer,
+       frameloop: 'always',
+diff --git a/dist/events-e51d7528.esm.js b/dist/events-e51d7528.esm.js
+index 6c801a280936890feb78c502a0bf47cd2b478e15..b7d50e9eff70c5825c3a8d691f866e15442aac26 100644
+--- a/dist/events-e51d7528.esm.js
++++ b/dist/events-e51d7528.esm.js
+@@ -1,6 +1,7 @@
+ import * as React from 'react';
+ import React__default from 'react';
+ import * as THREE from 'three';
++import createClock from './clock.cjs';
+ import { jsx, Fragment } from 'react/jsx-runtime';
+ import { createWithEqualityFn } from 'zustand/traditional';
+ import { suspend, preload, clear } from 'suspend-react';
+@@ -1204,7 +1205,7 @@ const createStore = (invalidate, advance) => {
+       linear: false,
+       flat: false,
+       controls: null,
+-      clock: new THREE.Clock(),
++      clock: createClock(THREE.Timer),
+       pointer,
+       mouse: pointer,
+       frameloop: 'always',

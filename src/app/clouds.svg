@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900">
+  <defs>
+    <filter id="mist" x="-15%" y="-25%" width="130%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence baseFrequency=".004 .009" numOctaves="6" seed="26" type="fractalNoise" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="155" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+    <radialGradient id="cloud">
+      <stop stop-color="#fff" stop-opacity=".89"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g filter="url(#mist)" fill="url(#cloud)">
+    <ellipse cx="230" cy="328" rx="410" ry="62" transform="rotate(-13 230 328)"/>
+    <ellipse cx="440" cy="247" rx="280" ry="33" transform="rotate(-18 440 247)"/>
+    <ellipse cx="148" cy="32" rx="240" ry="78"/>
+    <ellipse cx="994" cy="155" rx="240" ry="55" transform="rotate(-14 994 155)"/>
+    <ellipse cx="1220" cy="457" rx="344" ry="48" transform="rotate(-8 1220 457)"/>
+    <ellipse cx="100" cy="565" rx="404" ry="94"/>
+    <ellipse cx="1100" cy="597" rx="412" ry="85"/>
+  </g>
+</svg>

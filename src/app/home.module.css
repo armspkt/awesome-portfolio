@@ -42,13 +42,20 @@ body:has(.page) {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  min-height: max(100dvh, 520px);
+  min-height: 100dvh;
   --frame: url('./frame-light.webp');
   --ink: #192e43;
   --active: #ffffffa6;
   color: var(--ink);
   background: var(--sky);
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.page > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  max-width: min(80rem, 100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
 }
 
 .page::before {
@@ -116,11 +123,10 @@ body:has(.page) {
   inset: 0;
   pointer-events: none;
   z-index: -10;
-  background: var(--frame) center / cover no-repeat;
 }
 
-.snow:has(canvas[data-rendered]) {
-  background: none;
+.snow[data-scene="tree"]:not(:has(canvas[data-rendered])) {
+  background: var(--frame) center / cover no-repeat;
 }
 
 .switcher {
@@ -164,5 +170,197 @@ body:has(.page) {
 
   .sun, .moon {
     transition: transform 560ms cubic-bezier(.2,.8,.25,1.25), opacity 320ms;
+  }
+}
+
+.grove {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 62%;
+  width: auto;
+  min-width: 100%;
+  max-width: none;
+  translate: -50% 0;
+}
+
+.page[data-theme='dark'] .grove {
+  filter: brightness(.53) saturate(1.7);
+  opacity: .8;
+}
+
+.page:has([data-scene="hills"])::before {
+  background:
+    radial-gradient(ellipse 62% 6% at 78% 39%, #ffffff52, transparent),
+    radial-gradient(ellipse 55% 4% at 92% 42%, #fff6, transparent),
+    radial-gradient(ellipse 74% 9% at 4% 23%, #ffffff47, transparent),
+    linear-gradient(168deg, #4f96cb, #7cc5ed 34%, #d2ebfb 64%);
+}
+
+.page[data-theme='dark']:has([data-scene="hills"])::after {
+  background: linear-gradient(#111a32dd, #31476899 52%, #95a9c444 67%);
+}
+
+.page:has([data-scene="nikka"]) .hero {
+  top: max(18%, min(24%, calc(env(safe-area-inset-top) + 92px)));
+}
+
+.snow:is([data-scene="falls"], [data-scene="terrace"], [data-scene="nikka"])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#d4e7f7c9, #e6f3fff2 29%, transparent 51%);
+}
+
+.page[data-theme='dark'] .snow:is([data-scene="falls"], [data-scene="terrace"], [data-scene="nikka"])::after {
+  background: linear-gradient(#0c1d39c9, #0f2443f2 29%, transparent 51%);
+}
+
+.snow[data-scene="nikka"]::after {
+  mask-image: linear-gradient(black 18%, transparent 31%);
+}
+
+@property --scene-turn {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.controls {
+  position: absolute;
+  bottom: max(1.5%, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+}
+
+.picker {
+  --card: clamp(92px, min(17vw, 17svh), 180px);
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #17283b;
+}
+
+.ring {
+  position: relative;
+  width: calc(var(--card) * 4.45);
+  height: calc(var(--card) / 1.4 + 12px);
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+
+.ring button {
+  --offset: calc(mod(var(--slot) - var(--scene-turn) + 2.5, 5) - 2.5);
+  --distance: max(var(--offset), -1 * var(--offset));
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--card);
+  height: calc(var(--card) / 1.4);
+  border-radius: clamp(7px, 1vw, 12px);
+  overflow: hidden;
+  cursor: pointer;
+  background: #23364a;
+  box-shadow: 0 2px 8px #0c20362e;
+  transform: translateX(calc(231% * sin(var(--offset) * .47rad)))
+    scaleX(cos(25deg * var(--offset))) skewY(calc(-.6deg * var(--offset)))
+    scale(calc(1 - .045 * var(--distance)));
+  opacity: clamp(0, 4 - 1.6 * var(--distance), 1);
+}
+
+.ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ring button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #ffffffda, 0 3px 12px #10243e52;
+}
+
+.ring button:focus-visible {
+  outline: 3px solid #1593ff;
+  outline-offset: 3px;
+}
+
+.picker span {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  text-shadow: 0 1px 4px #fff;
+}
+
+.page[data-theme='dark'] .picker span,
+.page:has([data-scene='nikka']) .picker span,
+.page:has([data-scene='falls']) .picker span {
+  color: white;
+  text-shadow: 0 1px 4px #0a162c, 0 0 8px #0a162c;
+}
+
+.pause {
+  position: absolute;
+  right: 4%;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 50%;
+  color: #192e43;
+  background: #f8fcffdf;
+  box-shadow: 0 3px 18px #10243e15;
+}
+
+.page[data-theme='dark'] .pause {
+  background: #12233edb;
+  color: white;
+}
+
+@media (max-height: 520px) {
+  .page > header {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .page:has([data-scene="nikka"]) .hero {
+    top: 18%;
+  }
+
+  .hero p {
+    margin-top: 4px;
+  }
+
+  .controls {
+    bottom: max(0px, env(safe-area-inset-bottom) - 8px);
+  }
+
+  .picker { --card: 86px; }
+  .picker span { font-size: 12px; line-height: 16px; }
+}
+
+@media (max-width: 600px) {
+  .picker { --card: min(22vw, 18svh, 128px); }
+  .picker span { display: block; padding-top: 6px; line-height: 32px; }
+  .pause { align-self: end; bottom: 0; right: 2%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ring[data-motion='snap'] {
+    transition: --scene-turn 280ms cubic-bezier(.23, 1, .32, 1);
+  }
+  .ring[data-motion='drag'] img {
+    filter: blur(1px);
+  }
+  .picker { transition: opacity 240ms ease; }
+}
+
+.ring[data-motion='drag'], .ring[data-motion='drag'] button { cursor: grabbing; }
+
+@media (hover: hover) and (pointer: fine) {
+  .picker:not(:hover):not(:has(:focus-visible)) {
+    opacity: .64;
   }
 }

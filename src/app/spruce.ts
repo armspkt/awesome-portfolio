@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three/webgpu'
 
 // Keep the silhouette stable across reloads and draw the whole tree in one mesh.
 export function spruce() {

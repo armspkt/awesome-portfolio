@@ -1,101 +1,82 @@
+import Diorama from './Diorama'
+import type { SceneId } from './Snow'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { DoubleSide, LinearMipmapLinearFilter, MathUtils, PerspectiveCamera, WebGLRenderTarget } from 'three'
+import {
+  DoubleSide,
+  MathUtils,
+  PerspectiveCamera,
+  RenderTarget,
+  LinearSRGBColorSpace,
+  NoToneMapping,
+} from 'three/webgpu'
 import { spruce } from './spruce'
 import { useEffect, useRef, useState } from 'react'
-import type { ShaderMaterial } from 'three'
+import { Particles } from './Sprites'
+import {
+  attribute,
+  cos,
+  fwidth,
+  exp,
+  float,
+  length,
+  max,
+  mix,
+  positionGeometry,
+  sin,
+  smoothstep,
+  texture,
+  uniform,
+  uv,
+  varying,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
 
-const vertexShader = `
-  uniform float time;
-  uniform vec2 drift;
-  varying float opacity;
-
-  void main() {
-    float depth = pow(position.z, 4.0);
-    float phase = position.y * 95.0 + position.z * 37.0;
-    float speed = 0.024 + depth * 0.05 + 0.009 * cos(phase);
-    float y = fract(position.y - time * speed);
-    float sway = sin(time * 0.65 + phase) + sin(time * 0.31 + y * 5.0);
-    float x = fract(position.x + time * speed * 0.17 + sway * (0.006 + depth * 0.016));
-    gl_Position = vec4(fract(vec2(x, y) + drift * depth) * 2.0 - 1.0, -depth, 1.0);
-    gl_PointSize = 2.0 + position.z * 2.0 + depth * depth * 4.0;
-    opacity = (0.58 + 0.3 * sin(phase) - depth * 0.22) * smoothstep(0.0, 0.23, y);
-  }
-`
-
-const fragmentShader = `
-  varying float opacity;
-
-  void main() {
-    float radius = length(gl_PointCoord - 0.5);
-    gl_FragColor = vec4(vec3(1.0), opacity * (1.0 - smoothstep(0.06, 0.5, radius)));
-  }
-`
-
-function Particles({ paused }: { paused: boolean }) {
-  const material = useRef<ShaderMaterial>(null!)
-  const [uniforms] = useState(() => ({ time: { value: 0 }, drift: { value: [0, 0] } }))
-  const [seeds] = useState(() => Float32Array.from({ length: 650 * 3 }, Math.random))
-  const count = useThree(({ size }) => Math.min(650, Math.ceil(size.width * size.height / 3400)))
-
-  useFrame(({ camera }, delta) => {
-    const drift = material.current.uniforms.drift.value
-    drift[0] = -camera.position.x * 0.055
-    drift[1] = (1.96 - camera.position.y) * 0.14
-    if (!paused) material.current.uniforms.time.value += Math.min(delta, 0.05)
-  })
-
-  return (
-    <points frustumCulled={false} renderOrder={2}>
-      <bufferGeometry drawRange={{ start: 0, count }}>
-        <bufferAttribute attach="attributes-position" args={[seeds, 3]} />
-      </bufferGeometry>
-      <shaderMaterial
-        ref={material}
-        uniforms={uniforms}
-        vertexShader={vertexShader}
-        fragmentShader={fragmentShader}
-        depthTest={false}
-        transparent
-        depthWrite={false}
-      />
-    </points>
+function landscapeNodes(buffer: RenderTarget, dark: boolean) {
+  const night = uniform(Number(dark)),
+    aspect = uniform(1)
+  const x = positionGeometry.x,
+    z = positionGeometry.y.negate()
+  const a = x.mul(0.68).add(z.mul(0.15)),
+    b = x.mul(0.38).sub(z.mul(1.05))
+  const hills = sin(a)
+    .mul(0.056)
+    .add(sin(b).mul(0.038))
+    .sub(sin(x.mul(0.21)).mul(0.23))
+  const light = varying(float(0.52).sub(cos(a).mul(0.035)).sub(cos(b).mul(0.045)))
+  const ground = vec3(x, hills.mul(smoothstep(0, 4, length(positionGeometry.xy))), z)
+  const world = varying(ground)
+  const trail = max(0, world.x)
+  const shadow = exp(length(world.xz.mul(vec2(3.7, 4))).negate())
+    .mul(0.68)
+    .add(
+      smoothstep(-0.08, 0.4, world.x)
+        .mul(0.28)
+        .mul(exp(trail.mul(-0.7)))
+        .mul(exp(world.z.sub(trail.mul(0.1)).abs().mul(trail.add(3.5)).negate())),
+    )
+  const day = mix(
+    vec3(0.74, 0.81, 0.89),
+    vec3(1, 0.99, 1),
+    light.add(sin(world.x.mul(0.42)).mul(0.095)).sub(world.z.mul(0.023)),
   )
+  const dusk = mix(vec3(0.12, 0.19, 0.32), vec3(0.44, 0.54, 0.68), light)
+  const snow = vec4(mix(day, dusk, night).mul(shadow.oneMinus()), 1)
+  const crop = vec4(positionGeometry.xy.mul(vec2(float(0.48).div(aspect), 0.96)).sub(vec2(0, 0.2)), 0, 1)
+  // Filter the supersampled branches without requiring mipmaps on a multisampled target.
+  const st = uv().flipY()
+  const step = fwidth(st).mul(0.25)
+  const sample = (x: number, y: number) => texture(buffer.texture, st.add(step.mul(vec2(x, y))))
+  const tree = sample(-1, -1).add(sample(1, -1)).add(sample(-1, 1)).add(sample(1, 1)).mul(0.25)
+  const moonlight = vec3(0.3, 0.39, 0.53).add(smoothstep(0.4, 0.9, tree.b).mul(0.12))
+  const pine = vec4(tree.rgb.mul(mix(vec3(1.08, 1.04, 1), moonlight, night)), tree.a)
+  return { night, aspect, ground, snow, crop, pine, tint: vec4(attribute('color', 'vec3'), 1) }
 }
 
-const groundVertex = `
-  varying vec3 world;
-  varying float light;
-  void main() {
-    float x = position.x;
-    float z = -position.y;
-    float a = x*0.68 + z*0.15;
-    float b = x*0.38 - z*1.05;
-    float hills = 0.056*sin(a) + 0.038*sin(b) - 0.23*sin(x * 0.21);
-    light = 0.52 - 0.035*cos(a) - 0.045*cos(b);
-    world = vec3(x, hills*smoothstep(0.0, 4.0, length(position.xy)), z);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.);
-  }
-`
-
-const groundFragment = `
-  varying vec3 world;
-  varying float light;
-  uniform float night;
-  void main() {
-    float shadow = exp(-length(world.xz * vec2(3.7, 4.0))) * 0.68;
-    float trail = max(0., world.x);
-    shadow += 0.28 * smoothstep(-0.08,0.4,world.x) * exp(-trail * .7)
-      * exp(-abs(world.z - trail * .1) * (3.5 + trail));
-    vec3 day = mix(vec3(.74,.81,.89), vec3(1.,.99,1.), light + .095*sin(world.x*.42) - .023*world.z);
-    vec3 dusk = mix(vec3(.12,.19,.32), vec3(.44,.54,.68), light);
-    gl_FragColor = vec4(mix(day, dusk, night) * (1. - shadow), 1.);
-  }
-`
-
-function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
+function Landscape({ dark, still, id }: { dark: boolean; still: boolean; id: SceneId }) {
+  const visible = id === 'tree'
   const [tree] = useState(spruce)
-  const [uniforms] = useState(() => ({ night: { value: Number(dark) } }))
-  const ground = useRef<ShaderMaterial>(null!)
   // Supersample only the tree. Its framing is independent of the viewport width.
   const [closeup] = useState(() => {
     const camera = new PerspectiveCamera(34, 1, 1, 50)
@@ -103,16 +84,20 @@ function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
     camera.layers.set(1)
     return camera
   })
-  const [buffer] = useState(() => new WebGLRenderTarget(512, 1024, {
-    samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter,
-  }))
+  const [buffer] = useState(
+    () =>
+      new RenderTarget(512, 1024, {
+        samples: 4,
+      }),
+  )
   useEffect(() => () => buffer.dispose(), [buffer])
-  const pine = useRef<ShaderMaterial>(null!)
+  const [nodes] = useState(() => landscapeNodes(buffer, dark))
+  const needsDraw = useRef(true)
   const target = useRef({ x: 0, y: 1.96 })
-  const invalidate = useThree(state => state.invalidate)
+  const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
-    if (still) return
+    if (still || id === 'hills') return
     function move(event: PointerEvent) {
       if (event.pointerType !== 'mouse') return
       target.current.x = (event.clientX / innerWidth - 0.5) * 1.1
@@ -129,65 +114,63 @@ function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
       window.removeEventListener('pointermove', move)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [invalidate, still])
+  }, [invalidate, still, id])
 
-  useFrame(({ camera, gl, scene, size }, delta) => {
+  useFrame(({ camera, renderer: gl, scene, size }, delta) => {
     const dt = Math.min(delta, 0.05)
     const p = camera.position
+    if (!visible) needsDraw.current = true
+    if (id === 'hills') {
+      p.set(0, 1.96, 12)
+      camera.lookAt(0, 1.96, -2)
+      return
+    }
     p.x = MathUtils.damp(p.x, target.current.x, 4, dt)
     p.y = MathUtils.damp(p.y, target.current.y, 4, dt)
     camera.lookAt(0, 1.96, -2)
+    if (!visible) {
+      if (Math.abs(p.x - target.current.x) + Math.abs(p.y - target.current.y) > 0.001) invalidate()
+      return
+    }
+    nodes.aspect.value = size.width / size.height
     // Match the tree's 48% crop, rounding up so a pinch doesn't allocate on every frame.
-    const height = MathUtils.clamp(Math.ceil(size.height * gl.getPixelRatio() * 0.48 / 256) * 256, 1024, 2048)
-    if (buffer.height !== height || closeup.position.distanceToSquared(p) > 1e-9) {
+    const height = MathUtils.clamp(Math.ceil((size.height * gl.getPixelRatio() * 0.48) / 256) * 256, 1024, 2048)
+    if (needsDraw.current || buffer.height !== height || closeup.position.distanceToSquared(p) > 1e-9) {
       buffer.setSize(height / 2, height)
       closeup.position.copy(p)
       closeup.quaternion.copy(camera.quaternion)
       gl.setRenderTarget(buffer)
       gl.render(scene, closeup)
       gl.setRenderTarget(null)
+      needsDraw.current = false
     }
-    const night = still ? Number(dark) : MathUtils.damp(ground.current.uniforms.night.value, Number(dark), 4, dt)
-    ground.current.uniforms.night.value = pine.current.uniforms.night.value = night
-    if (Math.abs(p.x - target.current.x) + Math.abs(p.y - target.current.y) + Math.abs(night - Number(dark)) > 0.001) invalidate()
+    const night = still ? Number(dark) : MathUtils.damp(nodes.night.value, Number(dark), 4, dt)
+    nodes.night.value = night
+    if (Math.abs(p.x - target.current.x) + Math.abs(p.y - target.current.y) + Math.abs(night - Number(dark)) > 0.001)
+      invalidate()
   })
 
   return (
-    <>
+    <group visible={visible}>
       <mesh frustumCulled={false}>
         <planeGeometry args={[64, 20, 96, 48]} />
-        <shaderMaterial ref={ground} uniforms={uniforms} vertexShader={groundVertex} fragmentShader={groundFragment} />
+        <nodeMaterial positionNode={nodes.ground} fragmentNode={nodes.snow} />
       </mesh>
-      <mesh frustumCulled={false} onAfterRender={renderer => {
-        const canvas = renderer.domElement
-        if (!canvas.dataset.rendered) canvas.dataset.rendered = 'true'
-      }}>
+      <mesh
+        frustumCulled={false}
+        onAfterRender={(renderer) => {
+          const canvas = renderer.domElement
+          if (!canvas.dataset.rendered) canvas.dataset.rendered = 'true'
+        }}
+      >
         <planeGeometry />
-        <shaderMaterial
-          ref={pine}
-          uniforms={{ ...uniforms, canopy: { value: buffer.texture } }}
+        <nodeMaterial
           transparent
           premultipliedAlpha
           depthTest={false}
           depthWrite={false}
-          vertexShader={`
-            varying vec2 tex;
-            void main() {
-              tex = uv;
-              float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
-              gl_Position = vec4(position.xy * vec2(.48 / aspect, .96) - vec2(0., .2), 0., 1.);
-            }
-          `}
-          fragmentShader={`
-            varying vec2 tex;
-            uniform sampler2D canopy;
-            uniform float night;
-            void main() {
-              vec4 tree = texture2D(canopy, tex, -0.4);
-              vec3 moonlight = vec3(.3,.39,.53) + .12 * smoothstep(.4, .9, tree.b);
-              gl_FragColor = vec4(tree.rgb * mix(vec3(1.08,1.04,1.), moonlight, night), tree.a);
-            }
-          `}
+          vertexNode={nodes.crop}
+          fragmentNode={nodes.pine}
         />
       </mesh>
       <mesh scale={1.22} layers-mask={2}>
@@ -195,71 +178,64 @@ function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
           <bufferAttribute attach="attributes-position" args={[tree.positions, 3]} />
           <bufferAttribute attach="attributes-color" args={[tree.colors, 3]} />
         </bufferGeometry>
-        <shaderMaterial vertexColors side={DoubleSide}
-          vertexShader={`
-            varying vec3 tint;
-            void main() {
-              tint = color;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-            }
-          `}
-          fragmentShader={`
-            varying vec3 tint;
-            void main() {
-              gl_FragColor = vec4(tint, 1.);
-            }
-          `}
-        />
+        <nodeMaterial side={DoubleSide} fragmentNode={nodes.tint} />
       </mesh>
-    </>
+    </group>
   )
 }
 
-// Crop the drawing buffer on pinch zoom while keeping the full scene projection.
+// Keep the viewport inside the GPU attachment, including during Safari pinch zoom.
 function ZoomViewport() {
-  const gl = useThree(state => state.gl)
-  const size = useThree(state => state.size)
-  const invalidate = useThree(state => state.invalidate)
+  const size = useThree((state) => state.size)
+  const setDpr = useThree((state) => state.setDpr)
   useEffect(() => {
     const view = window.visualViewport
-    const canvas = gl.domElement
     function update() {
-      const scale = view?.scale ?? 1
-      const width = scale > 1 ? Math.min(view!.width, size.width) : size.width
-      const height = scale > 1 ? Math.min(view!.height, size.height) : size.height
-      const left = scale > 1 ? view!.pageLeft : 0
-      const top = scale > 1 ? view!.pageTop : 0
-      const ratio = Math.min(window.devicePixelRatio * scale, Math.sqrt(8_000_000 / (width * height)),
-        4096 / Math.max(width, height))
-      if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
-        gl.setDrawingBufferSize(width, height, ratio)
-      }
-      canvas.style.width = width + 'px'
-      canvas.style.height = height + 'px'
-      canvas.style.transform = 'translate(' + left + 'px,' + top + 'px)'
-      gl.setViewport(-left, top + height - size.height, size.width, size.height)
-      invalidate()
+      const { width, height } = size
+      if (width && height)
+        setDpr(
+          Math.min(
+            devicePixelRatio * (view?.scale ?? 1),
+            Math.sqrt(8000000 / (width * height)),
+            4096 / Math.max(width, height),
+          ),
+        )
     }
     update()
     view?.addEventListener('resize', update)
-    view?.addEventListener('scroll', update)
-    window.addEventListener('resize', update)
-    return () => {
-      view?.removeEventListener('resize', update)
-      view?.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [gl, size, invalidate])
+    return () => view?.removeEventListener('resize', update)
+  }, [size, setDpr])
   return null
 }
 
-export default function LandscapeCanvas({ paused, dark, still }: { paused: boolean; dark: boolean; still: boolean }) {
+export default function LandscapeCanvas({
+  paused,
+  dark,
+  still,
+  id,
+}: {
+  id: SceneId
+  paused: boolean
+  dark: boolean
+  still: boolean
+}) {
   return (
-    <Canvas dpr={1} frameloop={paused || still ? 'demand' : 'always'}
-      camera={{ position: [0, 1.96, 12], fov: 34, near: 1, far: 50 }} gl={{ antialias: true, powerPreference: 'low-power' }}>
+    <Canvas
+      dpr={1}
+      frameloop={paused || still ? 'demand' : 'always'}
+      camera={{ position: [0, 1.96, 12], fov: 34, near: 1, far: 50 }}
+      renderer={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
+      onCreated={({ renderer, webGPUSupported }) => {
+        // The scene palettes and sign textures already contain display values.
+        renderer.outputColorSpace = LinearSRGBColorSpace
+        renderer.toneMapping = NoToneMapping
+        renderer.domElement.dataset.backend = webGPUSupported ? 'webgpu' : 'webgl2'
+      }}
+    >
       <ZoomViewport />
-      <Landscape dark={dark} still={still} />
-      {!still && <Particles paused={paused} />}
+      <Landscape id={id} dark={dark} still={still} />
+      {id !== 'tree' && id !== 'hills' && <Diorama key={id} place={id} dark={dark} paused={paused} still={still} />}
+      {!still && <Particles paused={paused} openSky={id === 'tree' || id === 'hills'} />}
     </Canvas>
   )
 }

@@ -244,15 +244,22 @@ function terrace(m: Terrain) {
 }
 
 // Distance along the street is measured on X. Signs and masonry share this plane.
-export const facadeSlope = 1.3
+export const facadeSlope = 1
 export function facade(side: number, u: number, y: number, offset = 0): Point {
   return [side * (0.68 + u + offset), y, 0.055 - u * facadeSlope + offset]
 }
 
-// Measure offsets normal to the bend so the track gauge stays constant.
-const bend = 4.6
-export const roadOffset = (x: number, width = 16) => 0.22 - (bend * x * x) / (width + x * x)
-export const roadSlope = (x: number, width = 16) => (-2 * width * bend * x) / (width + x * x) ** 2
+// A quarter circle joins the two 45° streets. Both lanes share its center.
+const trackRadius = 3.25
+export function roadOffset(x: number, radius = trackRadius) {
+  const z = abs(x) < radius * Math.SQRT1_2 ? Math.sqrt(radius * radius - x * x) : radius * Math.SQRT2 - abs(x)
+  return 0.22 + z - radius
+}
+
+export function roadSlope(x: number, radius = trackRadius) {
+  return abs(x) < radius * Math.SQRT1_2 ? -x / Math.sqrt(radius * radius - x * x) : -Math.sign(x)
+}
+
 function roadPoint(x: number, y: number, offset: number): Point {
   const slope = roadSlope(x)
   const dz = offset / Math.hypot(1, slope)
@@ -261,12 +268,13 @@ function roadPoint(x: number, y: number, offset: number): Point {
 
 function nikka(m: Terrain) {
   const r = m.random
-  m.box(0, -0.1, 0, 54, 0.2, 37, 0x888e99)
+  m.box(0, -0.1, 0, 54, 0.2, 48, 0x888e99)
   for (let x = -24; x < 24; x += 0.125) {
     const end = x + 0.125
     function strip(y: number, from: number, to: number, color: number) {
       m.quad(roadPoint(x, y, from), roadPoint(end, y, from), roadPoint(end, y, to), roadPoint(x, y, to), color)
     }
+    if (abs(x + 0.0625) > 3 && Math.floor(abs(x + 0.0625) * 2) % 2 === 0) strip(0.005, 0.55, 0.58, 0xe1e4e8)
     for (const rail of [-0.26, 0.26]) {
       strip(0.012, rail - 0.029, rail + 0.029, 0x343339)
       strip(0.017, rail - 0.0085, rail + 0.0085, 0x868787)
@@ -403,22 +411,18 @@ function nikka(m: Terrain) {
       const d = -0.89 + i * 0.25
       m.quad(stripe(2.1, d), stripe(2.8, d), stripe(2.8, d + 0.12), stripe(2.1, d + 0.12), 0xf8f9fa)
     }
-    for (let i = 0; i < 7; i++) {
-      const x = side * (6.28 + i * 1.73),
-        z = -3.2 - i * 0.85,
-        h = 2.2 + r() * 3.2
-      m.box(x, h / 2, z - 1, 1.71, h, 2, 0x575963)
-      for (let j = 0; j < h - 0.34; j += 0.42)
-        for (let k = -2; k <= 2; k++) {
-          m.box(x + k * 0.32, j + 0.19, z + 0.01, 0.29, 0.31, 0.02, r() < 0.24 ? 0xf2cb8a : 0x97a7b1, r() < 0.18)
+    // Continue the block along each street, behind the inner sidewalk.
+    for (let i = 0; i < 12; i++) {
+      const u = 3.3 + i * 1.7
+      const h = 2.2 + r() * 3.2
+      const depth = -0.15 - (i % 3) * 0.18
+      panel(u, u + 1.7, 0, h, depth, 0x575963)
+      m.quad(point(u, 0, depth), point(u, h, depth), point(u, h, -1.5), point(u, 0, -1.5), 0x363944)
+      for (let y = 0.12; y < h - 0.31; y += 0.42)
+        for (let k = 0; k < 5; k++) {
+          const start = u + 0.04 + k * 0.34
+          panel(start, start + 0.26, y, 0.31, depth + 0.012, r() < 0.24 ? 0xf2cb8a : 0x97a7b1, r() < 0.18)
         }
-    }
-    for (let j = 0; j < 5; j++) {
-      const x = side * (4.28 + j * 0.83),
-        z = -6 - j * 1.21,
-        h = 2.2 + r() * 4
-      m.box(x, h / 2, z, 1.1, h, 1.24, 0x727781)
-      for (let k = 0; k < h - 0.2; k += 0.34) m.box(x, k + 0.16, z + 0.63, 0.96, 0.23, 0.035, 0x475571)
     }
     // Frames project just beyond the bronze fins.
     if (side < 0) {
@@ -427,12 +431,11 @@ function nikka(m: Terrain) {
     } else panel(2.33, 3.3, 0.74, 2.52, 0.077, 0x24252c)
     panel(1.165, 1.445, 1.88, 1.23, 0.077, 0x262832)
     for (let k = 0; k < 5; k++) {
-      const x = side * (4.85 + k * 0.32),
-        z = -5.55 + k * 0.66
-      m.box(x, 1.36, z - 0.22, 0.34, 2.72, 0.4, 0x262935)
-      m.box(x, 1.88, z, 0.29, 1.54, 0.2, [0x293e55, 0xae273c, 0x087969, 0x8b3826, 0x213868][k], true)
+      const u = 3.78 + k * 0.85
+      panel(u - 0.21, u + 0.21, 0.96, 1.84, 0.04, 0x262935)
+      panel(u - 0.18, u + 0.18, 1, 1.76, 0.055, [0x293e55, 0xae273c, 0x087969, 0x8b3826, 0x213868][k], true)
       for (const [j, ch] of [...['居酒屋', '札幌', '北海道', '喫茶店', '食堂'][k]].entries())
-        label(m, ch, x, 2.31 - j * 0.3, z + 0.11, 0.2, 0.24)
+        label(m, ch, side * u, 2.45 - j * 0.39, 0.066, 0.29, 0.28, '#fff8dc', (x, y, z) => point(side * x, y, z))
     }
     for (let i = 0; i < 18; i++) {
       const x = side * (i < 6 ? 1.15 + r() * 0.57 : 3.18 + r() * 2.6)
@@ -535,8 +538,8 @@ function nikka(m: Terrain) {
 }
 
 export const wheelSpecs = {
-  tram: { axles: [-1, -0.78, 0.78, 1], radius: 0.1, surfaceY: 0.017, speed: -0.79, bendWidth: 16 },
-  taxi: { axles: [-0.555, 0.551, 0, 0], radius: 0.111, surfaceY: 0, speed: 1.48, bendWidth: 24 },
+  tram: { axles: [-1, -0.78, 0.78, 1], radius: 0.1, surfaceY: 0.017, speed: -0.79, turnRadius: trackRadius },
+  taxi: { axles: [-0.555, 0.551, 0, 0], radius: 0.111, surfaceY: 0, speed: 1.48, turnRadius: trackRadius + 1.12 },
 }
 
 function wheels(m: Terrain, vehicle: keyof typeof wheelSpecs, z: number) {

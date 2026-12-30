@@ -46,9 +46,9 @@ const vehicles = { tram, taxi }
 function updatePose(name: keyof Traffic, vehicle: Traffic[keyof Traffic]) {
   const { x } = vehicle
   const lane = headlights[name].lane
-  const slope = roadSlope(x, wheelSpecs[name].bendWidth)
+  const slope = roadSlope(x, wheelSpecs[name].turnRadius)
   if (name === 'taxi') {
-    vehicle.z = lane + roadOffset(x, wheelSpecs.taxi.bendWidth)
+    vehicle.z = lane + roadOffset(x, wheelSpecs.taxi.turnRadius)
     vehicle.yaw = Math.atan(slope)
     return
   }
@@ -219,14 +219,15 @@ function Scene({ prepared, ...props }: Props & { prepared?: ReturnType<typeof bu
       const phase = elapsed.current / 2
       const i = Math.floor(phase)
       color.value.lerpVectors(cycle[i], cycle[(i + 1) % cycle.length], MathUtils.smoothstep(phase - i, 0, 1))
-      // Wrap past the frame, including the vehicle length and camera drift.
-      const edge = (4.2 * size.width) / size.height + 1.8
+      // At 45° each unit out also adds one unit of camera depth.
+      const halfView = (Math.tan(MathUtils.degToRad(17)) * size.width) / size.height
+      const edge = Math.min(23, (6.6 * halfView) / Math.max(0.01, 1 - halfView) + 1.8)
       const dt = Math.min(0.05, delta)
       for (const name of vehicleNames) {
         const wheel = wheelSpecs[name]
         const vehicle = traffic[name]
         const distance = wheel.speed * dt
-        vehicle.x += distance / Math.hypot(1, roadSlope(vehicle.x, wheel.bendWidth))
+        vehicle.x += distance / Math.hypot(1, roadSlope(vehicle.x, wheel.turnRadius))
         // Rolling without slipping. Wrapping across the screen adds no travel.
         vehicle.angle = (vehicle.angle - distance / wheel.radius) % (2 * Math.PI)
         if (vehicle.x < -edge) vehicle.x += 2 * edge
@@ -239,8 +240,7 @@ function Scene({ prepared, ...props }: Props & { prepared?: ReturnType<typeof bu
   return (
     <group
       visible={props.active}
-      rotation-x={falls ? 0.68 : city ? -0.085 : 0}
-      rotation-y={city ? 0.065 : 0}
+      rotation-x={falls ? 0.68 : city ? -0.025 : 0}
       position-y={falls ? 0.5 : city ? 0.19 : 0}
       position-z={city ? 1.85 : 0}
     >

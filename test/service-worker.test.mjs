@@ -61,10 +61,17 @@ test('the worker caches a public page for offline use and ignores API requests',
   handlers.get('message')({
     data: {
       type: 'cache-page',
-      urls: ['/', '/scenes/thumb-tree.webp', '/scenes/tram.jpg', '/api/hello', 'https://other.example/_next/static/script.js'],
+      urls: [
+        '/',
+        '/scenes/thumb-tree-light.webp',
+        '/scenes/thumb-tree-dark.webp',
+        '/scenes/tram.jpg',
+        '/api/hello',
+        'https://other.example/_next/static/script.js',
+      ],
     },
     waitUntil: (value) => (warming = value),
   })
   await warming
-  assert.deepEqual(warmed, [origin + '/', origin + '/scenes/thumb-tree.webp'])
+  assert.deepEqual(warmed, [origin + '/', origin + '/scenes/thumb-tree-light.webp', origin + '/scenes/thumb-tree-dark.webp'])
 })

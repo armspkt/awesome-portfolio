@@ -7,7 +7,7 @@
 
 :root:has(.page[data-theme='dark']) {
   --sky: #08162f;
-  --snow: #465b7d;
+  --snow: #516b90;
   color-scheme: dark;
 }
 
@@ -34,7 +34,6 @@ body:has(.page) {
   isolation: isolate;
   overflow: clip;
   min-height: 100dvh;
-  --frame: url('./frame-light.webp');
   --ink: #192e43;
   color: var(--ink);
   background: var(--sky);
@@ -84,7 +83,6 @@ body:has(.page) {
 }
 
 .page[data-theme='dark'] {
-  --frame: url('./frame-dark.webp');
   --ink: #eef6ff;
 }
 
@@ -98,8 +96,8 @@ body:has(.page) {
   background:
     radial-gradient(circle at var(--moon), #fffbea 0 1.35vmin, transparent 1.48vmin),
     radial-gradient(circle at var(--moon), #cee3ff42, #cee3ff12 5vmin, transparent 10vmin),
-    radial-gradient(ellipse 70% 16% at 12% 65%, #ffbd8c94, transparent),
-    linear-gradient(#07142df7, #0f2244cd 38%, #40517766 58%, #c28e7e7a 68%);
+    radial-gradient(ellipse 68% 20% at 85% 66%, #c5e5ff59, transparent),
+    linear-gradient(#07142df7, #0f2244cd 38%, #304b72a8 55%, #96b9dca6 68%);
 }
 
 @media (max-aspect-ratio: 1/1) {
@@ -123,8 +121,18 @@ body:has(.page) {
   z-index: -10;
 }
 
-.snow[data-scene="tree"]:not(:has(canvas[data-rendered])) {
-  background: var(--frame) center / cover no-repeat;
+.poster {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.page[data-theme='dark'] .poster:first-child,
+.page:not([data-theme='dark']) .poster + .poster {
+  display: none;
 }
 
 .switcher {
@@ -203,7 +211,7 @@ body:has(.page) {
     linear-gradient(168deg, #4f96cb, #7cc5ed 34%, #d2ebfb 64%);
 }
 
-.page[data-theme='dark']:has([data-scene="hills"])::after {
+.page:has([data-scene="hills"])::after {
   background: linear-gradient(#111a32dd, #31476899 52%, #95a9c444 67%);
 }
 
@@ -283,6 +291,16 @@ body:has(.page) {
   pointer-events: none;
 }
 
+.ring img + img {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.page[data-theme='dark'] .ring img + img {
+  opacity: 1;
+}
+
 .ring button:focus:not(:focus-visible) {
   outline: none;
 }
@@ -335,6 +353,7 @@ body:has(.page) {
 
 @media (prefers-reduced-motion: no-preference) {
   .picker { transition: opacity 240ms ease; }
+  .ring img + img { transition: opacity 300ms ease; }
 }
 
 .ring[data-motion='drag'], .ring[data-motion='drag'] button { cursor: grabbing; }

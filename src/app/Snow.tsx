@@ -3,6 +3,8 @@
 import styles from './home.module.css'
 import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
+import lightFrame from './frame-light.webp'
+import darkFrame from './frame-dark.webp'
 
 const LandscapeCanvas = dynamic(() => import('./LandscapeCanvas'), { ssr: false })
 
@@ -72,11 +74,18 @@ export default function Snow({ dark }: { dark: boolean }) {
     return () => motion.removeEventListener('change', update)
   }, [])
 
-  if (unsupported) return <div aria-hidden="true" className={styles.snow} data-scene="tree" />
+  const poster = (
+    <>
+      <img className={styles.poster} src={lightFrame.src} alt="" fetchPriority="high" />
+      <img className={styles.poster} src={darkFrame.src} alt="" fetchPriority="high" />
+    </>
+  )
+  if (unsupported) return <div aria-hidden="true" className={styles.snow} data-scene="tree">{poster}</div>
 
   return (
     <>
       <div aria-hidden="true" className={styles.snow} data-scene={scene.id}>
+        {!ready && scene.id === 'tree' && poster}
         {(scene.id === 'hills' || prepared === 'hills') && (
           <img
             className={styles.grove}
@@ -274,14 +283,17 @@ function SceneRing({ selected, select, still }: { selected: number; select: (ind
               if (event.detail === 0) choose(index, true)
             }}
           >
-            <img
-              src={`/scenes/thumb-${id}.webp`}
-              alt=""
-              draggable={false}
-              width="296"
-              height="172"
-              fetchPriority="low"
-            />
+            {['light', 'dark'].map((theme) => (
+              <img
+                key={theme}
+                src={`/scenes/thumb-${id}-${theme}.webp`}
+                alt=""
+                draggable={false}
+                width="336"
+                height="240"
+                fetchPriority="low"
+              />
+            ))}
           </button>
         ))}
       </div>

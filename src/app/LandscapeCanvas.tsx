@@ -63,15 +63,15 @@ function landscapeNodes(buffer: RenderTarget, dark: boolean) {
     vec3(1, 0.99, 1),
     light.add(sin(world.x.mul(0.42)).mul(0.095)).sub(world.z.mul(0.023)),
   )
-  const dusk = mix(vec3(0.12, 0.19, 0.32), vec3(0.44, 0.54, 0.68), light)
-  const snow = vec4(mix(day, dusk, night), 1)
+  const moonlitSnow = mix(vec3(0.12, 0.2, 0.34), vec3(0.51, 0.65, 0.83), light)
+  const snow = vec4(mix(day, moonlitSnow, night), 1)
   const crop = vec4(positionGeometry.xy.mul(vec2(float(0.48).div(aspect), 0.96)).sub(vec2(0, 0.2)), 0, 1)
   // Filter the supersampled branches without requiring mipmaps on a multisampled target.
   const st = uv().flipY()
   const step = fwidth(st).mul(0.25)
   const sample = (x: number, y: number) => texture(buffer.texture, st.add(step.mul(vec2(x, y))))
   const tree = sample(-1, -1).add(sample(1, -1)).add(sample(-1, 1)).add(sample(1, 1)).mul(0.25)
-  const moonlight = vec3(0.3, 0.39, 0.53).add(smoothstep(0.4, 0.9, tree.b).mul(0.12))
+  const moonlight = vec3(0.34, 0.45, 0.59).add(smoothstep(0.4, 0.9, tree.b).mul(0.12))
   const pine = vec4(tree.rgb.mul(mix(vec3(1.08, 1.04, 1), moonlight, night)), tree.a)
   return { night, aspect, ground, snow, crop, pine, tint: vec4(attribute('color', 'vec3'), 1) }
 }

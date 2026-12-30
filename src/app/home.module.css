@@ -135,6 +135,15 @@ body:has(.page) {
   border-radius: 50%;
   cursor: pointer;
   color: inherit;
+  background: linear-gradient(145deg, #ffffff9c, #ffffff38 58%, #ffffff70);
+  box-shadow: inset 1px 1px 1px #ffffffb3, inset -1px -1px 2px #ffffff59,
+    0 2px 6px #10244515;
+}
+
+.switcher[aria-pressed='true'] {
+  background: linear-gradient(145deg, #ffffff38, #ffffff0a 58%, #ffffff24), #101e384d;
+  box-shadow: inset 1px 1px 1px #ffffff59, inset -1px -1px 2px #ffffff21,
+    0 2px 6px #0002;
 }
 
 .sun, .moon {

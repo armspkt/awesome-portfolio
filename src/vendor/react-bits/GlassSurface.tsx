@@ -74,7 +74,7 @@ type Ink = 'dark' | 'light';
 type Context = CanvasRenderingContext2D;
 type Media = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | ImageBitmap;
 type Print = { url: string; source: Media | null };
-type Film = { kept: Context; fresh: Context; known: boolean; lasting: boolean; turn: number; due: number };
+type Film = { kept: Context; fresh: Context; known: boolean; lasting: boolean; nextSample: number; turn: number; due: number };
 type Values = Record<string, number | boolean>;
 type Look = Required<GlassMaterialProps> & { merge: number; cutout: boolean };
 type Stage = NonNullable<ReturnType<typeof createStage>>;
@@ -1536,7 +1536,7 @@ const isLasting = (node: HTMLCanvasElement) => {
 
 const newFilm = (): Film => {
   const [kept, fresh] = [0, 1].map(() => newCanvas().getContext('2d')!);
-  return { kept, fresh, known: false, lasting: false, turn: 0, due: 0 };
+  return { kept, fresh, known: false, lasting: false, nextSample: 0, turn: 0, due: 0 };
 };
 
 const keepFrame = (node: HTMLCanvasElement, stage: Stage | null) => {
@@ -1544,7 +1544,14 @@ const keepFrame = (node: HTMLCanvasElement, stage: Stage | null) => {
   films.set(node, film);
   if (film.lasting || film.turn === engine.turn) return;
   film.turn = engine.turn;
-  const fit = Math.min(1, Math.sqrt(MAX_PIXELS / (node.width * node.height)));
+  // The frosted controls only need a low-resolution preview of the animated scene.
+  const scene = node.classList.contains('r3f-canvas');
+  if (scene) {
+    const now = performance.now();
+    if (now < film.nextSample) return;
+    film.nextSample = now + 80;
+  }
+  const fit = Math.min(1, Math.sqrt((scene ? 360000 : MAX_PIXELS) / (node.width * node.height)));
   const w = Math.max(1, Math.round(node.width * fit));
   const h = Math.max(1, Math.round(node.height * fit));
   const swap = () => Object.assign(film, { kept: film.fresh, fresh: film.kept });

@@ -32,7 +32,7 @@ export default function Snow({ dark }: { dark: boolean }) {
     let idle: number | undefined
     const prepare = () => {
       if (document.hidden || !navigator.onLine) return
-      if (document.querySelector('[data-motion="drag"]')) return schedule()
+      if (document.querySelector('[data-motion="press"], [data-motion="drag"], [data-motion="snap"]')) return schedule()
       setPrepared(next)
     }
     const schedule = () => {
@@ -92,7 +92,7 @@ export default function Snow({ dark }: { dark: boolean }) {
         {still !== null && (
           <LandscapeCanvas
             id={scene.id}
-            upcoming={prepared === next ? prepared : undefined}
+            upcoming={prepared !== scene.id ? prepared : undefined}
             onReady={() => setReady(true)}
             dark={dark}
             still={still}

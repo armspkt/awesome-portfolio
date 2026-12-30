@@ -16,10 +16,8 @@ import {
   attribute,
   cos,
   fwidth,
-  exp,
   float,
   length,
-  max,
   mix,
   positionGeometry,
   sin,
@@ -42,29 +40,31 @@ function landscapeNodes(buffer: RenderTarget, dark: boolean) {
     z = positionGeometry.y.negate()
   const a = x.mul(0.68).add(z.mul(0.15)),
     b = x.mul(0.38).sub(z.mul(1.05))
+  // Soft wind drifts with broad crests and a smaller ripple across the slope.
+  const drift = a.mul(1.6).add(sin(b).mul(0.7))
+  const ripple = z.mul(2.35).add(x.mul(0.46)).add(cos(a).mul(1.2))
   const hills = sin(a)
     .mul(0.056)
     .add(sin(b).mul(0.038))
+    .add(sin(drift).mul(0.058))
+    .add(sin(ripple).mul(0.025))
     .sub(sin(x.mul(0.21)).mul(0.23))
-  const light = varying(float(0.52).sub(cos(a).mul(0.035)).sub(cos(b).mul(0.045)))
+  const light = varying(
+    float(0.59)
+      .sub(cos(a).mul(0.035))
+      .sub(cos(b).mul(0.045))
+      .add(sin(drift).mul(0.08))
+      .add(cos(ripple).mul(0.06)),
+  )
   const ground = vec3(x, hills.mul(smoothstep(0, 4, length(positionGeometry.xy))), z)
   const world = varying(ground)
-  const trail = max(0, world.x)
-  const shadow = exp(length(world.xz.mul(vec2(3.7, 4))).negate())
-    .mul(0.68)
-    .add(
-      smoothstep(-0.08, 0.4, world.x)
-        .mul(0.28)
-        .mul(exp(trail.mul(-0.7)))
-        .mul(exp(world.z.sub(trail.mul(0.1)).abs().mul(trail.add(3.5)).negate())),
-    )
   const day = mix(
     vec3(0.74, 0.81, 0.89),
     vec3(1, 0.99, 1),
     light.add(sin(world.x.mul(0.42)).mul(0.095)).sub(world.z.mul(0.023)),
   )
   const dusk = mix(vec3(0.12, 0.19, 0.32), vec3(0.44, 0.54, 0.68), light)
-  const snow = vec4(mix(day, dusk, night).mul(shadow.oneMinus()), 1)
+  const snow = vec4(mix(day, dusk, night), 1)
   const crop = vec4(positionGeometry.xy.mul(vec2(float(0.48).div(aspect), 0.96)).sub(vec2(0, 0.2)), 0, 1)
   // Filter the supersampled branches without requiring mipmaps on a multisampled target.
   const st = uv().flipY()
@@ -152,7 +152,7 @@ function Landscape({ dark, still, id, paused, onReady }: LandscapeProps & { paus
   return (
     <group visible={visible}>
       <mesh frustumCulled={false}>
-        <planeGeometry args={[64, 20, 96, 48]} />
+        <planeGeometry args={[64, 20, 160, 96]} />
         <nodeMaterial positionNode={nodes.ground} fragmentNode={nodes.snow} />
       </mesh>
       <mesh

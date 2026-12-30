@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import GlassSurface from '../vendor/react-bits/GlassSurface'
 import Snow from './Snow'
 import styles from './home.module.css'
 
@@ -101,25 +100,23 @@ export default function WinterScene({ children }: { children: ReactNode }) {
             </svg>
             <span className="hidden min-[850px]:inline">View résumé</span>
           </a>
-          <GlassSurface width={44} height={44} borderRadius={25} intro={false}>
-            <button
-              type="button"
-              className={styles.switcher}
-              aria-label="Dark mode"
-              aria-pressed={dark}
-              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              onClick={toggleTheme}
-            >
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <g className={styles.sun}>
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5" />
-                </g>
-                <path className={styles.moon} d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9.1 9.1 0 1 0 11 11Z" />
-              </svg>
-            </button>
-          </GlassSurface>
+          <button
+            type="button"
+            className={styles.switcher}
+            aria-label="Dark mode"
+            aria-pressed={dark}
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+          >
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <g className={styles.sun}>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5" />
+              </g>
+              <path className={styles.moon} d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9.1 9.1 0 1 0 11 11Z" />
+            </svg>
+          </button>
         </nav>
       </header>
       {children}

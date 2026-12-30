@@ -42,8 +42,8 @@ export function spruce() {
   const tiers = [0.51, 0.56, 0.64, 0.71, 0.79, 0.85, 0.89, 0.93, 0.96]
   for (let i = 0; i < 10; i++) {
     const angle = i * Math.PI / 5
-    vertex(new Vector3(0.036, 0, 0).applyAxisAngle(up, angle), bark, 0.65)
-    vertex(new Vector3(0.036, 0, 0).applyAxisAngle(up, angle + Math.PI / 5), bark, 0.95)
+    vertex(new Vector3(0.036, 0.045, 0).applyAxisAngle(up, angle), bark, 0.65)
+    vertex(new Vector3(0.036, 0.045, 0).applyAxisAngle(up, angle + Math.PI / 5), bark, 0.95)
     vertex(new Vector3(0, height, 0), bark, 0.45)
   }
 
@@ -79,7 +79,7 @@ export function spruce() {
       const tip = base.clone().addScaledVector(side, spread * size)
         .addScaledVector(out, size * 0.85).addScaledVector(up, size * (random() * 0.7 - 0.52))
       shoot(base, tip, up, crown ? 0.006 : 0.011, needles, light)
-      const cover = depth * (0.65 + 0.55 * random())
+      const cover = depth * (0.8 + 0.62 * random())
       for (let k = 0; k < 9; k++) {
         const bud = base.clone().lerp(tip, k / 9).addScaledVector(up, Math.sin(k * 0.36) * size * -0.18)
         const reach = (0.011 + random() * 0.032) * (1 - 0.6 * t ** 2)
@@ -92,7 +92,7 @@ export function spruce() {
           const thickness = cover * (0.55 + 0.6 * Math.sin(k * 0.45))
           const cap = bud.clone().addScaledVector(up, thickness)
           const edge = cap.clone().addScaledVector(out, cover * 1.15).addScaledVector(up, -thickness * 0.65)
-          shoot(cap, edge, side, cover * 0.68, snow, 0.67 + light * 0.32)
+          shoot(cap, edge, side, cover * 0.78, snow, 0.67 + light * 0.32)
           shoot(edge, bud, side, cover * 0.58, snow, 0.45 + light * 0.25)
         }
       }

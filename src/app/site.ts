@@ -11,8 +11,13 @@ export const pageTitles = {
 
 export function pageMetadata(path: keyof typeof pageTitles): Metadata {
   const title = pageTitles[path]
-  const description = 'Portfolio of Supakorn Thongtra, a software developer.'
-  const image = '/static/armmm.png'
+  const description = 'Portfolio of Supakorn Thongtra, a Software Engineer.'
+  const image = {
+    url: '/static/arm-hokkaido.jpg',
+    width: 1200,
+    height: 630,
+    alt: 'Supakorn Thongtra, Software Engineer, against a snowy Hokkaido landscape',
+  }
 
   return {
     title,
@@ -25,7 +30,7 @@ export function pageMetadata(path: keyof typeof pageTitles): Metadata {
       siteName: pageTitles['/'],
       type: 'website',
       locale: 'en_US',
-      images: [{ url: image, width: 1334, height: 1333, alt: 'Supakorn Thongtra' }],
+      images: [image],
     },
     twitter: { card: 'summary_large_image', site: '@armspkt', title, description, images: [image] },
   }

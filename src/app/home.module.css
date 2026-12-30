@@ -36,7 +36,6 @@ body:has(.page) {
   min-height: 100dvh;
   --frame: url('./frame-light.webp');
   --ink: #192e43;
-  --active: #ffffffa6;
   color: var(--ink);
   background: var(--sky);
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
@@ -87,7 +86,6 @@ body:has(.page) {
 .page[data-theme='dark'] {
   --frame: url('./frame-dark.webp');
   --ink: #eef6ff;
-  --active: #ffffff35;
 }
 
 .page::after {
@@ -136,8 +134,7 @@ body:has(.page) {
   height: 44px;
   border-radius: 50%;
   cursor: pointer;
-  background: var(--active);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
 }
 
 .sun, .moon {
@@ -160,7 +157,7 @@ body:has(.page) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page, .switcher {
+  .page {
     transition: color 600ms, background-color 600ms;
   }
 

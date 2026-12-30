@@ -62,7 +62,7 @@ export default function WinterScene({ children }: { children: ReactNode }) {
 
   return (
     <div data-theme={mode ? (dark ? 'dark' : 'light') : undefined} className={styles.theme} suppressHydrationWarning>
-      <script dangerouslySetInnerHTML={{ __html: `
+      <script data-cfasync="false" dangerouslySetInnerHTML={{ __html: `
         (() => {
           let m
           try { m = localStorage.getItem('winter-theme') } catch {}

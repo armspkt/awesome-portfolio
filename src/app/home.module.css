@@ -5,7 +5,7 @@
   background-color: var(--sky);
 }
 
-:root:has(.page[data-theme='dark']) {
+:root:has(.theme[data-theme='dark']) {
   --sky: #08162f;
   --snow: #516b90;
   color-scheme: dark;
@@ -82,7 +82,7 @@ body:has(.page) {
   letter-spacing: 0.03em;
 }
 
-.page[data-theme='dark'] {
+.theme[data-theme='dark'] .page {
   --ink: #eef6ff;
 }
 
@@ -106,11 +106,11 @@ body:has(.page) {
   }
 }
 
-.page[data-theme='dark']::before {
+.theme[data-theme='dark'] .page::before {
   filter: brightness(0.43) saturate(1.6);
 }
 
-.page[data-theme='dark']::after {
+.theme[data-theme='dark'] .page::after {
   opacity: 1;
 }
 
@@ -130,8 +130,8 @@ body:has(.page) {
   object-fit: cover;
 }
 
-.page[data-theme='dark'] .poster:first-child,
-.page:not([data-theme='dark']) .poster + .poster {
+.theme[data-theme='dark'] .page .poster:first-child,
+.theme:not([data-theme='dark']) .page .poster + .poster {
   display: none;
 }
 
@@ -163,12 +163,12 @@ body:has(.page) {
   transform: rotate(-90deg) scale(0.25);
 }
 
-.page[data-theme='dark'] .moon {
+.theme[data-theme='dark'] .page .moon {
   opacity: 1;
   transform: none;
 }
 
-.page[data-theme='dark'] .sun {
+.theme[data-theme='dark'] .page .sun {
   opacity: 0;
   transform: rotate(135deg) scale(0.25);
 }
@@ -198,7 +198,7 @@ body:has(.page) {
   translate: -50% 0;
 }
 
-.page[data-theme='dark'] .grove {
+.theme[data-theme='dark'] .page .grove {
   filter: brightness(.53) saturate(1.7);
   opacity: .8;
 }
@@ -211,7 +211,7 @@ body:has(.page) {
     linear-gradient(168deg, #4f96cb, #7cc5ed 34%, #d2ebfb 64%);
 }
 
-.page:has([data-scene="hills"])::after {
+.theme .page:has([data-scene="hills"])::after {
   background: linear-gradient(#111a32dd, #31476899 52%, #95a9c444 67%);
 }
 
@@ -226,7 +226,7 @@ body:has(.page) {
   background: linear-gradient(#d4e7f7c9, #e6f3fff2 29%, transparent 51%);
 }
 
-.page[data-theme='dark'] .snow:is([data-scene="falls"], [data-scene="terrace"], [data-scene="nikka"])::after {
+.theme[data-theme='dark'] .page .snow:is([data-scene="falls"], [data-scene="terrace"], [data-scene="nikka"])::after {
   background: linear-gradient(#0c1d39c9, #0f2443f2 29%, transparent 51%);
 }
 
@@ -297,7 +297,7 @@ body:has(.page) {
   opacity: 0;
 }
 
-.page[data-theme='dark'] .ring img + img {
+.theme[data-theme='dark'] .page .ring img + img {
   opacity: 1;
 }
 
@@ -318,7 +318,7 @@ body:has(.page) {
   text-shadow: 0 1px 4px #fff;
 }
 
-.page[data-theme='dark'] .picker span,
+.theme[data-theme='dark'] .page .picker span,
 .page:has([data-scene='nikka']) .picker span,
 .page:has([data-scene='falls']) .picker span {
   color: white;

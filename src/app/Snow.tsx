@@ -19,7 +19,6 @@ export type SceneId = (typeof scenes)[number]['id']
 export default function Snow({ dark }: { dark: boolean }) {
   const [still, setStill] = useState<boolean | null>(null)
   const [unsupported, setUnsupported] = useState(false)
-  const [paused, setPaused] = useState(false)
   const [selected, setSelected] = useState(0)
   const scene = scenes[selected]
   const next = scenes[wrap(selected + 1)].id
@@ -75,7 +74,6 @@ export default function Snow({ dark }: { dark: boolean }) {
 
   if (unsupported) return <div aria-hidden="true" className={styles.snow} data-scene="tree" />
 
-  const action = (paused ? 'Resume' : 'Pause') + (scene.id === 'tree' || scene.id === 'hills' ? ' snow' : ' animation')
   return (
     <>
       <div aria-hidden="true" className={styles.snow} data-scene={scene.id}>
@@ -96,7 +94,6 @@ export default function Snow({ dark }: { dark: boolean }) {
             id={scene.id}
             upcoming={prepared === next ? prepared : undefined}
             onReady={() => setReady(true)}
-            paused={paused}
             dark={dark}
             still={still}
           />
@@ -104,18 +101,6 @@ export default function Snow({ dark }: { dark: boolean }) {
       </div>
       <div className={styles.controls}>
         <SceneRing selected={selected} select={setSelected} still={still !== false} />
-        <button
-          hidden={still !== false}
-          type="button"
-          aria-label={action}
-          title={action}
-          onClick={() => setPaused(!paused)}
-          className={styles.pause}
-        >
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
-            <path d={paused ? 'M3 1L13 7L3 13Z' : 'M3 2H6V12H3ZM8 2H11V12H8Z'} />
-          </svg>
-        </button>
       </div>
     </>
   )
@@ -126,26 +111,64 @@ const wrap = (index: number) => ((index % scenes.length) + scenes.length) % scen
 function SceneRing({ selected, select, still }: { selected: number; select: (index: number) => void; still: boolean }) {
   const ring = useRef<HTMLDivElement>(null!)
   const lastWheel = useRef(0)
+  const position = useRef(selected)
+  const [preview, setPreview] = useState(selected)
+  const frame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
   const drag = useRef<{
     id: number
+    card?: number
     width: number
     start: number
+    startY: number
     origin: number
     x: number
     time: number
     velocity: number
     moving: boolean
   } | null>(null)
-  const turn = () => Number(getComputedStyle(ring.current).getPropertyValue('--scene-turn')) || 0
-  function settle(target: number, instant = false) {
+  function cancelDrag(event: React.PointerEvent) {
+    if (drag.current?.id !== event.pointerId) return
+    drag.current = null
+    settle(Math.round(position.current))
+  }
+
+  function paint(turn: number) {
+    const nearest = Math.round(turn)
+    if (nearest !== Math.round(position.current)) setPreview(wrap(nearest))
+    position.current = turn
+    ring.current.style.setProperty('--scene-turn', String(turn))
+  }
+
+  function settle(target: number, velocity = 0, instant = false) {
+    cancelAnimationFrame(frame.current)
     const el = ring.current
-    el.dataset.motion = instant ? 'instant' : 'snap'
-    el.style.setProperty('--scene-turn', String(target))
-    select(wrap(target))
+    const origin = position.current
+    const distance = target - origin
+    function finish() {
+      el.dataset.motion = 'idle'
+      paint(wrap(target))
+      select(wrap(target))
+    }
+    if (still || instant || Math.abs(distance) < 0.002) return finish()
+
+    // Match the release speed, then decelerate to zero at the selected card.
+    el.dataset.motion = 'snap'
+    const duration = Math.min(470, 260 + 100 * Math.abs(distance))
+    const slope = Math.min(3, Math.max(0, velocity * duration / distance))
+    const start = performance.now()
+    function tick(now: number) {
+      const t = Math.max(0, (now - start) / duration)
+      if (t >= 1) return finish()
+      const progress = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2
+      paint(origin + distance * progress)
+      frame.current = requestAnimationFrame(tick)
+    }
+    frame.current = requestAnimationFrame(tick)
   }
   function choose(index: number, keyboard = false) {
-    const current = turn()
-    settle(index + scenes.length * Math.round((current - index) / scenes.length), keyboard)
+    const laps = Math.round((position.current - index) / scenes.length)
+    settle(index + scenes.length * laps, 0, keyboard)
   }
   return (
     <div className={styles.picker}>
@@ -159,7 +182,7 @@ function SceneRing({ selected, select, still }: { selected: number; select: (ind
           if (event.ctrlKey || drag.current || Math.abs(delta) < 3) return
           const previous = lastWheel.current
           lastWheel.current = event.timeStamp
-          if (!previous || event.timeStamp - previous > 140) choose(wrap(Math.round(turn()) + Math.sign(delta)))
+          if (!previous || event.timeStamp - previous > 140) choose(wrap(Math.round(position.current) + Math.sign(delta)))
         }}
         onKeyDown={(event) => {
           const next =
@@ -179,15 +202,18 @@ function SceneRing({ selected, select, still }: { selected: number; select: (ind
         }}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || drag.current) return
-          const origin = turn()
-          const target = event.target as Element
-          target.setPointerCapture(event.pointerId)
-          event.currentTarget.dataset.motion = 'instant'
-          event.currentTarget.style.setProperty('--scene-turn', String(origin))
+          cancelAnimationFrame(frame.current)
+          const origin = position.current
+          const card = (event.target as Element).closest('button')
+          event.currentTarget.setPointerCapture(event.pointerId)
+          event.currentTarget.dataset.motion = 'press'
+          paint(origin)
           drag.current = {
             id: event.pointerId,
-            width: event.currentTarget.querySelector('button')!.offsetWidth,
+            card: card ? Number(card.dataset.index) : undefined,
+            width: event.currentTarget.querySelector('button')!.offsetWidth * 1.14,
             start: event.clientX,
+            startY: event.clientY,
             origin,
             x: event.clientX,
             time: event.timeStamp,
@@ -199,49 +225,54 @@ function SceneRing({ selected, select, still }: { selected: number; select: (ind
           const d = drag.current
           if (!d || event.pointerId !== d.id) return
           const dx = d.start - event.clientX
-          if (!d.moving && Math.abs(dx) < 5) return
-          const el = event.currentTarget
           if (!d.moving) {
-            el.setPointerCapture(d.id)
-            el.dataset.motion = 'drag'
+            const dy = Math.abs(event.clientY - d.startY)
+            if (dy > 10) d.card = undefined
+            if (Math.abs(dx) < (event.pointerType === 'touch' ? 9 : 5) || Math.abs(dx) < dy * 0.75) return
+            event.currentTarget.dataset.motion = 'drag'
             d.moving = true
           }
-          d.velocity = (d.x - event.clientX) / Math.max(1, event.timeStamp - d.time) / d.width
+          const dt = Math.max(1, event.timeStamp - d.time)
+          const speed = (d.x - event.clientX) / dt / d.width
+          d.velocity += (speed - d.velocity) * (1 - Math.exp(-dt / 38))
           d.x = event.clientX
           d.time = event.timeStamp
-          el.style.setProperty('--scene-turn', String(d.origin + dx / d.width))
+          paint(d.origin + dx / d.width)
         }}
         onPointerUp={(event) => {
           const d = drag.current
           if (!d || d.id !== event.pointerId) return
           drag.current = null
-          if (!d.moving) {
-            if (event.target === event.currentTarget) choose(selected)
+          const dx = d.start - event.clientX
+          const dy = Math.abs(event.clientY - d.startY)
+          const swipe = event.pointerType === 'touch' && Math.abs(dx) >= Math.min(32, d.width * 0.22)
+          if (!d.moving && (!swipe || Math.abs(dx) < dy * 0.75)) {
+            // An interrupted swipe may never produce a synthetic click on touch screens.
+            if (d.card !== undefined && dy <= 10 && Math.abs(dx) < 10) choose(d.card)
+            else settle(Math.round(d.origin))
             return
           }
-          const coast = still || event.timeStamp - d.time > 100 ? 0 : Math.max(-1, Math.min(1, d.velocity * 120))
-          settle(Math.round(turn() + coast))
+          const velocity = still ? 0 : d.velocity * Math.exp(-(event.timeStamp - d.time) / 60)
+          const coast = Math.max(-1.35, Math.min(1.35, velocity * 105))
+          const from = Math.round(d.origin)
+          let target = Math.round(d.origin + dx / d.width + coast)
+          if (swipe && target === from) target += Math.sign(dx)
+          settle(target, velocity)
         }}
-        onLostPointerCapture={(event) => {
-          if (event.target === event.currentTarget && drag.current?.id === event.pointerId) {
-            drag.current = null
-            choose(selected)
-          }
-        }}
-        onPointerCancel={(event) => {
-          if (drag.current?.id !== event.pointerId) return
-          drag.current = null
-          choose(selected)
-        }}
+        onLostPointerCapture={cancelDrag}
+        onPointerCancel={cancelDrag}
       >
         {scenes.map(({ id, name }, index) => (
           <button
             key={id}
             type="button"
+            data-index={index}
             aria-label={name}
             aria-pressed={index === selected}
             style={{ '--slot': index } as React.CSSProperties}
-            onClick={(event) => choose(index, event.detail === 0)}
+            onClick={(event) => {
+              if (event.detail === 0) choose(index, true)
+            }}
           >
             <img
               src={`/scenes/thumb-${id}.webp`}
@@ -254,7 +285,8 @@ function SceneRing({ selected, select, still }: { selected: number; select: (ind
           </button>
         ))}
       </div>
-      <span aria-live="polite">{scenes[selected].name}</span>
+      <span aria-hidden="true">{scenes[preview].name}</span>
+      <div className="sr-only" aria-live="polite">{scenes[selected].name}</div>
     </div>
   )
 }

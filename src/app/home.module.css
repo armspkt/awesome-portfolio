@@ -60,6 +60,12 @@ body:has(.page) {
     linear-gradient(#69add4, #9eceec 39%, #d3e6f1 67%);
 }
 
+.hero, .snow, .picker {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .hero {
   position: absolute;
   top: 30%;
@@ -69,6 +75,9 @@ body:has(.page) {
 }
 
 .name {
+  width: fit-content;
+  margin-inline: auto;
+  overflow: clip;
   font-family: Baskerville, 'Times New Roman', serif;
   font-size: clamp(1.65rem, min(7.6vw, 6svh), 4rem);
   line-height: 1.1;
@@ -211,12 +220,6 @@ body:has(.page) {
   mask-image: linear-gradient(black 18%, transparent 31%);
 }
 
-@property --scene-turn {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
-
 .controls {
   position: absolute;
   bottom: max(1.5%, env(safe-area-inset-bottom));
@@ -229,16 +232,18 @@ body:has(.page) {
 .picker {
   --card: clamp(92px, min(17vw, 17svh), 180px);
   text-align: center;
-  user-select: none;
-  -webkit-user-select: none;
   color: #17283b;
 }
 
 .ring {
   position: relative;
-  width: calc(var(--card) * 4.45);
+  --scene-turn: 0;
+  width: min(100vw, calc(var(--card) * 4.9));
+  overflow: clip;
+  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent);
   height: calc(var(--card) / 1.4 + 12px);
-  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pinch-zoom;
   cursor: grab;
 }
 
@@ -253,23 +258,27 @@ body:has(.page) {
   border-radius: clamp(7px, 1vw, 12px);
   overflow: hidden;
   cursor: pointer;
-  background: #23364a;
-  box-shadow: 0 2px 8px #0c20362e;
-  transform: translateX(calc(231% * sin(var(--offset) * .47rad)))
-    scaleX(cos(25deg * var(--offset))) skewY(calc(-.6deg * var(--offset)))
+  appearance: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateX(calc(244% * sin(var(--offset) * .47rad)))
+    scaleX(cos(24deg * var(--offset))) skewY(calc(-.75deg * var(--offset)))
     scale(calc(1 - .045 * var(--distance)));
-  opacity: clamp(0, 4 - 1.6 * var(--distance), 1);
+  opacity: clamp(0, 4.5 - 1.8 * var(--distance), 1);
 }
 
 .ring img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: inherit;
   pointer-events: none;
 }
 
-.ring button[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #ffffffda, 0 3px 12px #10243e52;
+.ring button:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .ring button:focus-visible {
@@ -290,25 +299,6 @@ body:has(.page) {
 .page:has([data-scene='falls']) .picker span {
   color: white;
   text-shadow: 0 1px 4px #0a162c, 0 0 8px #0a162c;
-}
-
-.pause {
-  position: absolute;
-  right: 4%;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  border-radius: 50%;
-  color: #192e43;
-  background: #f8fcffdf;
-  box-shadow: 0 3px 18px #10243e15;
-}
-
-.page[data-theme='dark'] .pause {
-  background: #12233edb;
-  color: white;
 }
 
 @media (max-height: 520px) {
@@ -333,18 +323,11 @@ body:has(.page) {
 }
 
 @media (max-width: 600px) {
-  .picker { --card: min(22vw, 18svh, 128px); }
+  .picker { --card: min(42vw, 16svh, 164px); }
   .picker span { display: block; padding-top: 6px; line-height: 32px; }
-  .pause { align-self: end; bottom: 0; right: 2%; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ring[data-motion='snap'] {
-    transition: --scene-turn 280ms cubic-bezier(.23, 1, .32, 1);
-  }
-  .ring[data-motion='drag'] img {
-    filter: blur(1px);
-  }
   .picker { transition: opacity 240ms ease; }
 }
 
@@ -353,5 +336,16 @@ body:has(.page) {
 @media (hover: hover) and (pointer: fine) {
   .picker:not(:hover):not(:has(:focus-visible)) {
     opacity: .64;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .picker:not(:active):not(:has(:focus-visible, [data-motion]:not([data-motion='idle']))) {
+    opacity: .58;
+    --dim-delay: 900ms;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .picker { transition: opacity 150ms ease var(--dim-delay, 0ms); }
   }
 }

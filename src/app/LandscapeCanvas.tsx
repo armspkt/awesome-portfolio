@@ -76,9 +76,9 @@ function landscapeNodes(buffer: RenderTarget, dark: boolean) {
   return { night, aspect, ground, snow, crop, pine, tint: vec4(attribute('color', 'vec3'), 1) }
 }
 
-type LandscapeProps = { dark: boolean; still: boolean; id: SceneId; paused: boolean; onReady: () => void }
+type LandscapeProps = { dark: boolean; still: boolean; id: SceneId; onReady: () => void }
 
-function Landscape({ dark, still, id, paused, onReady }: LandscapeProps) {
+function Landscape({ dark, still, id, paused, onReady }: LandscapeProps & { paused: boolean }) {
   const visible = id === 'tree'
   const [tree] = useState(spruce)
   // Supersample only the tree. Its framing is independent of the viewport width.
@@ -229,7 +229,6 @@ function ZoomViewport({ id, running }: { id: SceneId; running: boolean }) {
 }
 
 export default function LandscapeCanvas({
-  paused,
   dark,
   still,
   id,
@@ -243,11 +242,10 @@ export default function LandscapeCanvas({
     document.addEventListener('visibilitychange', update)
     return () => document.removeEventListener('visibilitychange', update)
   }, [])
-  const stopped = paused || hidden
   return (
     <Canvas
       dpr={1}
-      frameloop={hidden ? 'never' : paused || still ? 'demand' : 'always'}
+      frameloop={hidden ? 'never' : still ? 'demand' : 'always'}
       camera={{ position: [0, 1.96, 12], rotation: [0, 0, 0], fov: 34, near: 1, far: 50 }}
       renderer={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       onCreated={({ renderer, webGPUSupported }) => {
@@ -257,14 +255,14 @@ export default function LandscapeCanvas({
         renderer.domElement.dataset.backend = webGPUSupported ? 'webgpu' : 'webgl2'
       }}
     >
-      <ZoomViewport id={id} running={!stopped && !still} />
-      <Landscape paused={stopped} id={id} dark={dark} still={still} onReady={onReady} />
+      <ZoomViewport id={id} running={!hidden && !still} />
+      <Landscape paused={hidden} id={id} dark={dark} still={still} onReady={onReady} />
       {[id, upcoming].map((place) =>
         place && place !== 'tree' && place !== 'hills' ? (
-          <Diorama key={place} place={place} active={place === id} dark={dark} paused={stopped} still={still} />
+          <Diorama key={place} place={place} active={place === id} dark={dark} paused={hidden} still={still} />
         ) : null,
       )}
-      {!still && <Particles paused={stopped} openSky={id === 'tree' || id === 'hills'} />}
+      {!still && <Particles paused={hidden} openSky={id === 'tree' || id === 'hills'} />}
     </Canvas>
   )
 }

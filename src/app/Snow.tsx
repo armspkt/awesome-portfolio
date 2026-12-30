@@ -22,6 +22,41 @@ export default function Snow({ dark }: { dark: boolean }) {
   const [paused, setPaused] = useState(false)
   const [selected, setSelected] = useState(0)
   const scene = scenes[selected]
+  const next = scenes[wrap(selected + 1)].id
+  const [ready, setReady] = useState(false)
+  const [prepared, setPrepared] = useState<SceneId>()
+  useEffect(() => {
+    if ((!ready && selected === 0) || unsupported || next === 'tree') return
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+
+    let timer: number
+    let idle: number | undefined
+    const prepare = () => {
+      if (document.hidden || !navigator.onLine) return
+      if (document.querySelector('[data-motion="drag"]')) return schedule()
+      setPrepared(next)
+    }
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      if (!document.hidden && document.readyState === 'complete') {
+        // Let the gallery settle and the active scene paint before doing speculative work.
+        timer = window.setTimeout(() => {
+          if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(prepare)
+          else prepare()
+        }, 500)
+      }
+    }
+    schedule()
+    window.addEventListener('load', schedule)
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      window.removeEventListener('load', schedule)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [ready, selected, next, unsupported])
   useEffect(() => {
     if (!navigator.gpu) {
       const probe = document.createElement('canvas').getContext('webgl2')
@@ -44,8 +79,28 @@ export default function Snow({ dark }: { dark: boolean }) {
   return (
     <>
       <div aria-hidden="true" className={styles.snow} data-scene={scene.id}>
-        {scene.id === 'hills' && <img className={styles.grove} src="/scenes/hills.webp" alt="" />}
-        {still !== null && <LandscapeCanvas id={scene.id} paused={paused} dark={dark} still={still} />}
+        {(scene.id === 'hills' || prepared === 'hills') && (
+          <img
+            className={styles.grove}
+            hidden={scene.id !== 'hills'}
+            src="/scenes/hills.webp"
+            alt=""
+            decoding="async"
+            onLoad={({ currentTarget }) => {
+              if (currentTarget.hidden) void currentTarget.decode().catch(() => {})
+            }}
+          />
+        )}
+        {still !== null && (
+          <LandscapeCanvas
+            id={scene.id}
+            upcoming={prepared === next ? prepared : undefined}
+            onReady={() => setReady(true)}
+            paused={paused}
+            dark={dark}
+            still={still}
+          />
+        )}
       </div>
       <div className={styles.controls}>
         <SceneRing selected={selected} select={setSelected} still={still !== false} />

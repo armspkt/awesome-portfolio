@@ -59,12 +59,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Script id="service-worker" strategy="lazyOnload">
               {`
                 if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.register('/service-worker.js')
-                    .then(() => navigator.serviceWorker.ready)
-                    .then(({ active }) => active?.postMessage({
-                      type: 'cache-page',
-                      urls: [location.pathname, ...performance.getEntriesByType('resource').map(({ name }) => name)],
-                    }))
+                  const worker = navigator.serviceWorker;
+                  const warm = () => worker.controller?.postMessage({
+                    type: 'cache-page',
+                    urls: [location.pathname, ...performance.getEntriesByType('resource').map(({ name }) => name)],
+                  });
+                  worker.addEventListener('controllerchange', warm);
+                  worker.register('/service-worker.js', { updateViaCache: 'none' })
+                    .then(warm)
                     .catch(console.error);
                 }
               `}

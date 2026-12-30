@@ -10,13 +10,13 @@ function enamel(
   z: number,
   w: number,
   h: number,
-  draw: (ctx: CanvasRenderingContext2D) => void,
+  draw: (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => void,
   point: (x: number, y: number, z: number) => Point = (x, y, z) => [x, y, z],
 ) {
-  const canvas = document.createElement('canvas')
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   draw(ctx)
   const pixels = ctx.getImageData(0, 0, width, height).data
   const dx = w / width,

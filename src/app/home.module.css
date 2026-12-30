@@ -15,26 +15,17 @@ body:has(.page) {
   background-color: var(--snow);
 }
 
-/* Safari samples solid backgrounds at the two viewport edges independently. */
+/* Keep the bottom Safari tint without painting over the top of the scene. */
 @media (pointer: coarse) {
-  body:has(.page)::before,
   body:has(.page)::after {
     content: '';
     position: fixed;
     inset-inline: 0;
+    bottom: -6px;
     height: 12px;
+    background-color: var(--snow);
     z-index: 1;
     pointer-events: none;
-  }
-
-  body:has(.page)::before {
-    top: -6px;
-    background-color: var(--sky);
-  }
-
-  body:has(.page)::after {
-    bottom: -6px;
-    background-color: var(--snow);
   }
 }
 

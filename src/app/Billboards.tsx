@@ -1,10 +1,24 @@
 import { useLoader } from '@react-three/fiber'
-import { Suspense } from 'react'
 import { TextureLoader } from 'three/webgpu'
 import { mix, vec2, vec3, vec4, texture, uv, smoothstep, max } from 'three/tsl'
 
 import type { Node, Texture } from 'three/webgpu'
 import { facade, facadeSlope } from './landmarks'
+
+// Decode before the first GPU upload so the render loop doesn't wait for WebP decoding.
+class SignLoader extends TextureLoader {
+  override load(...[url, ready, progress, error]: Parameters<TextureLoader['load']>) {
+    return super.load(
+      url,
+      (photo) => {
+        const show = () => ready?.(photo)
+        photo.image.decode().then(show, show)
+      },
+      progress,
+      error,
+    )
+  }
+}
 
 function wall(side: number, start: number, end: number, y: number, height: number, offset = 0.08) {
   return {
@@ -66,8 +80,8 @@ type Lighting = { color: Node<'vec3'>; night: Node<'float'> }
 
 // Both themes use the same mosaic, logo and frame. Only the lower ad crossfades.
 function NeonSign({ color, night }: Lighting) {
-  const photo = useLoader(TextureLoader, '/scenes/susukino-led.webp')
-  const day = useLoader(TextureLoader, '/scenes/susukino.webp')
+  const photo = useLoader(SignLoader, '/scenes/susukino-led.webp')
+  const day = useLoader(SignLoader, '/scenes/susukino.webp')
   const st = uv()
   const pixel = mix(vec2(7, 697), vec2(7, 10), st.y).add(vec2(st.x.mul(mix(287, 282, st.y)), 0))
   const texel = texture(photo, vec2(pixel.x.div(304), pixel.y.div(745).oneMinus()))
@@ -114,9 +128,7 @@ export default function Billboards(props: { tram: true } | Lighting) {
         ]}
       />
       <Panels src="/scenes/susukino.webp" panels={signs} />
-      <Suspense fallback={null}>
-        <Panels src="/scenes/susukino-shops.webp" panels={shopGlass} opacity={props.night} />
-      </Suspense>
+      <Panels src="/scenes/susukino-shops.webp" panels={shopGlass} opacity={props.night} />
     </>
   )
 }
@@ -128,7 +140,7 @@ function samplePanel(photo: Texture<HTMLImageElement>, { top, bottom }: Panel) {
 }
 
 function Panels({ src, panels, opacity }: { src: string; panels: Panel[]; opacity?: Node<'float'> }) {
-  const photo = useLoader(TextureLoader, src)
+  const photo = useLoader(SignLoader, src)
   return panels.map((panel, i) => {
     const { position, size, yaw = 0 } = panel
     const sample = samplePanel(photo, panel)

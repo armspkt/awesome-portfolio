@@ -2,7 +2,7 @@ const cacheName = 'armm-portfolio-v1'
 const pages = new Set(['/', '/about', '/experience', '/skill'])
 
 function isPublicAsset(path) {
-  return path.startsWith('/_next/static/') || /^\/static\/armmm-(400|800)\.webp$/.test(path)
+  return path.startsWith('/_next/static/') || path.startsWith('/scenes/') || /^\/static\/armmm-(400|800)\.webp$/.test(path)
 }
 
 self.addEventListener('install', (event) => {
@@ -51,7 +51,8 @@ self.addEventListener('fetch', (event) => {
   if (!isPage && !isPublicAsset(url.pathname)) return
 
   event.respondWith(
-    fetch(request).then(
+    // Next build assets have versioned URLs. Pages and public images reuse their URLs.
+    fetch(request, url.pathname.startsWith('/_next/static/') ? undefined : { cache: 'no-cache' }).then(
       (response) => {
         if (response.ok && !response.redirected && response.status !== 206) {
           const copy = response.clone()

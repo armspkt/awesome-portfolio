@@ -9,6 +9,7 @@ test('the worker caches a public page for offline use and ignores API requests',
   const cached = new Map()
   const warmed = []
   let online = true
+  let release = 1
 
   const code = await readFile(new URL('../public/service-worker.js', import.meta.url), 'utf8')
   vm.runInNewContext(code, {
@@ -20,9 +21,10 @@ test('the worker caches a public page for offline use and ignores API requests',
       location: { origin },
       addEventListener: (event, handler) => handlers.set(event, handler),
     },
-    fetch: async () => {
+    fetch: async (request, options) => {
       if (!online) throw new TypeError('Offline')
-      return new Response('<h1>About</h1>')
+      const version = options?.cache === 'no-cache' ? release : 1
+      return new Response(String(version))
     },
     caches: {
       open: async () => ({
@@ -46,9 +48,12 @@ test('the worker caches a public page for offline use and ignores API requests',
     return result
   }
 
-  assert.equal(await (await navigate('/about')).text(), '<h1>About</h1>')
+  const paths = ['/about', '/scenes/tram.jpg']
+  for (const path of paths) assert.equal(await (await navigate(path)).text(), '1')
+  release++
+  for (const path of paths) assert.equal(await (await navigate(path)).text(), '2')
   online = false
-  assert.equal(await (await navigate('/about')).text(), '<h1>About</h1>')
+  for (const path of paths) assert.equal(await (await navigate(path)).text(), '2')
   assert.equal(await navigate('/api/hello'), undefined)
   assert.equal(await navigate('/about?preview=true'), undefined)
 
@@ -56,10 +61,10 @@ test('the worker caches a public page for offline use and ignores API requests',
   handlers.get('message')({
     data: {
       type: 'cache-page',
-      urls: ['/', '/api/hello', 'https://other.example/_next/static/script.js'],
+      urls: ['/', '/scenes/thumb-tree.webp', '/scenes/tram.jpg', '/api/hello', 'https://other.example/_next/static/script.js'],
     },
     waitUntil: (value) => (warming = value),
   })
   await warming
-  assert.deepEqual(warmed, [origin + '/'])
+  assert.deepEqual(warmed, [origin + '/', origin + '/scenes/thumb-tree.webp'])
 })

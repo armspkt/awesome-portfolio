@@ -1,16 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { AdditiveBlending, DoubleSide, MathUtils, Vector3, type Mesh } from 'three/webgpu'
-import { Suspense, useRef, useState } from 'react'
+import { AdditiveBlending, DoubleSide, MathUtils, Vector3, type Group, type Mesh } from 'three/webgpu'
+import { memo, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { builders, roadOffset, roadSlope, taxi, tram, wheelSpecs } from './landmarks'
-import Billboards from './Billboards'
+import Signs from './Billboards'
 import { Terrain } from './terrain'
 
 import { cos, exp, Fn, If, length, max, positionGeometry, sin, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { headlights, kind, scenery } from './scenery'
 import { Glows } from './Sprites'
 
+const Billboards = memo(Signs)
+
 type Place = keyof typeof builders
-type Props = { place: Place; dark: boolean; paused: boolean; still: boolean }
+type Props = { active: boolean; place: Place; dark: boolean; paused: boolean; still: boolean }
 
 function wheels(vehicle: keyof Traffic, angles: ReturnType<typeof scenery>['angles']) {
   const { axles, surfaceY, radius } = wheelSpecs[vehicle]
@@ -94,7 +96,24 @@ function Headlight({ vehicle, night }: { vehicle: keyof Traffic; night: ReturnTy
   )
 }
 
+// Each Suspense boundary can finish loading its textures in a different frame.
+function WarmGroup({ active, children }: { active: boolean; children: ReactNode }) {
+  const group = useRef<Group>(null!)
+  const get = useThree((state) => state.get)
+  useEffect(() => {
+    if (active) return
+    const { renderer, camera, scene } = get()
+    // Compile the child directly while its parent keeps it out of the live render.
+    renderer.compileAsync(group.current, camera, scene).catch(() => {
+      // A normal render will retry when the scene becomes visible.
+    })
+  }, [get, active])
+  return <group ref={group}>{children}</group>
+}
+
 function Model({
+  prepared,
+  active,
   place,
   dark,
   paused,
@@ -102,13 +121,14 @@ function Model({
   moving,
   traffic,
   color,
-}: Props & { moving?: keyof Traffic; traffic: Traffic; color?: SignColor }) {
-  const [data] = useState(() => build(moving ? vehicles[moving] : builders[place]))
+}: Props & { prepared?: ReturnType<typeof build>; moving?: keyof Traffic; traffic: Traffic; color?: SignColor }) {
+  const [data] = useState(() => prepared ?? build(moving ? vehicles[moving] : builders[place]))
   const [u] = useState(() => scenery(moving ?? place, dark, color))
   const [position] = useState(() => (moving ? wheels(moving, u.angles) : undefined))
   const mesh = useRef<Mesh>(null!)
   const invalidate = useThree((s) => s.invalidate)
   useFrame((_, delta) => {
+    if (!active) return
     const dt = Math.min(0.05, delta)
     if (!paused && !still) u.time.value += dt
     u.night.value = still ? +dark : MathUtils.damp(u.night.value, +dark, 5, dt)
@@ -139,13 +159,17 @@ function Model({
         <nodeMaterial side={DoubleSide} positionNode={position} fragmentNode={u.fragment} />
         {place === 'nikka' && !moving && color && (
           <Suspense fallback={null}>
-            <Billboards night={u.night} color={color} />
+            <WarmGroup active={active}>
+              <Billboards night={u.night} color={color} />
+            </WarmGroup>
           </Suspense>
         )}
         {moving && <Headlight vehicle={moving} night={u.night} />}
         {moving === 'tram' && (
           <Suspense fallback={null}>
-            <Billboards tram />
+            <WarmGroup active={active}>
+              <Billboards tram />
+            </WarmGroup>
           </Suspense>
         )}
       </mesh>
@@ -155,6 +179,30 @@ function Model({
 }
 
 export default function Diorama(props: Props) {
+  const [prepared, setPrepared] = useState<ReturnType<typeof build> | null>()
+  useEffect(() => {
+    if (props.active || prepared !== undefined) return
+    // Transfer the buffers once. An early click can still use the synchronous path.
+    let worker: Worker
+    try {
+      worker = new Worker(new URL('./terrain.worker.ts', import.meta.url))
+    } catch {
+      setPrepared(null)
+      return
+    }
+    worker.onmessage = (event) => setPrepared(event.data)
+    worker.onerror = (event) => {
+      event.preventDefault()
+      setPrepared(null)
+    }
+    worker.postMessage(props.place)
+    return () => worker.terminate()
+  }, [props.active, props.place, prepared])
+  if (!props.active && prepared === undefined) return null
+  return <Scene {...props} prepared={prepared ?? undefined} />
+}
+
+function Scene({ prepared, ...props }: Props & { prepared?: ReturnType<typeof build> }) {
   const falls = props.place === 'falls'
   const city = props.place === 'nikka'
   const [color] = useState(backlight)
@@ -166,7 +214,7 @@ export default function Diorama(props: Props) {
   })
   useFrame(
     ({ size }, delta) => {
-      if (!city || props.paused || props.still) return
+      if (!props.active || !city || props.paused || props.still) return
       elapsed.current = (elapsed.current + Math.min(delta, 0.1)) % (cycle.length * 2)
       const phase = elapsed.current / 2
       const i = Math.floor(phase)
@@ -190,18 +238,21 @@ export default function Diorama(props: Props) {
   )
   return (
     <group
+      visible={props.active}
       rotation-x={falls ? 0.68 : city ? -0.085 : 0}
       rotation-y={city ? 0.065 : 0}
       position-y={falls ? 0.5 : city ? 0.19 : 0}
       position-z={city ? 1.85 : 0}
     >
-      <Model {...props} traffic={traffic} color={color} />
-      {props.place === 'nikka' && (
-        <>
-          <Model {...props} traffic={traffic} moving="tram" />
-          <Model {...props} traffic={traffic} moving="taxi" />
-        </>
-      )}
+      <WarmGroup active={props.active}>
+        <Model {...props} traffic={traffic} color={color} prepared={prepared} />
+        {props.place === 'nikka' && (
+          <>
+            <Model {...props} traffic={traffic} moving="tram" />
+            <Model {...props} traffic={traffic} moving="taxi" />
+          </>
+        )}
+      </WarmGroup>
     </group>
   )
 }

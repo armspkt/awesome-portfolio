@@ -76,7 +76,9 @@ function landscapeNodes(buffer: RenderTarget, dark: boolean) {
   return { night, aspect, ground, snow, crop, pine, tint: vec4(attribute('color', 'vec3'), 1) }
 }
 
-function Landscape({ dark, still, id, paused }: { dark: boolean; still: boolean; id: SceneId; paused: boolean }) {
+type LandscapeProps = { dark: boolean; still: boolean; id: SceneId; paused: boolean; onReady: () => void }
+
+function Landscape({ dark, still, id, paused, onReady }: LandscapeProps) {
   const visible = id === 'tree'
   const [tree] = useState(spruce)
   // Supersample only the tree. Its framing is independent of the viewport width.
@@ -157,7 +159,10 @@ function Landscape({ dark, still, id, paused }: { dark: boolean; still: boolean;
         frustumCulled={false}
         onAfterRender={(renderer) => {
           const canvas = renderer.domElement
-          if (!canvas.dataset.rendered) canvas.dataset.rendered = 'true'
+          if (!canvas.dataset.rendered) {
+            canvas.dataset.rendered = 'true'
+            onReady()
+          }
         }}
       >
         <planeGeometry />
@@ -228,12 +233,9 @@ export default function LandscapeCanvas({
   dark,
   still,
   id,
-}: {
-  id: SceneId
-  paused: boolean
-  dark: boolean
-  still: boolean
-}) {
+  upcoming,
+  onReady,
+}: LandscapeProps & { upcoming?: SceneId }) {
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
     const update = () => setHidden(document.hidden)
@@ -246,7 +248,7 @@ export default function LandscapeCanvas({
     <Canvas
       dpr={1}
       frameloop={hidden ? 'never' : paused || still ? 'demand' : 'always'}
-      camera={{ position: [0, 1.96, 12], fov: 34, near: 1, far: 50 }}
+      camera={{ position: [0, 1.96, 12], rotation: [0, 0, 0], fov: 34, near: 1, far: 50 }}
       renderer={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       onCreated={({ renderer, webGPUSupported }) => {
         // The scene palettes and sign textures already contain display values.
@@ -256,8 +258,12 @@ export default function LandscapeCanvas({
       }}
     >
       <ZoomViewport id={id} running={!stopped && !still} />
-      <Landscape paused={stopped} id={id} dark={dark} still={still} />
-      {id !== 'tree' && id !== 'hills' && <Diorama key={id} place={id} dark={dark} paused={stopped} still={still} />}
+      <Landscape paused={stopped} id={id} dark={dark} still={still} onReady={onReady} />
+      {[id, upcoming].map((place) =>
+        place && place !== 'tree' && place !== 'hills' ? (
+          <Diorama key={place} place={place} active={place === id} dark={dark} paused={stopped} still={still} />
+        ) : null,
+      )}
       {!still && <Particles paused={stopped} openSky={id === 'tree' || id === 'hills'} />}
     </Canvas>
   )

@@ -12,7 +12,7 @@ export default function Home() {
       <main className={styles.hero}>
         <h1 className={styles.name}>Supakorn Thongtra</h1>
         <p className="mt-3 text-base opacity-85 sm:text-lg">
-          <span className="type-message">I'm developer.</span>
+          <span className="type-message">I'm an AI Engineer.</span>
         </p>
       </main>
     </WinterScene>

@@ -11,12 +11,12 @@ export const pageTitles = {
 
 export function pageMetadata(path: keyof typeof pageTitles): Metadata {
   const title = pageTitles[path]
-  const description = 'Portfolio of Supakorn Thongtra, a Software Engineer.'
+  const description = 'Portfolio of Supakorn Thongtra, an AI Engineer.'
   const image = {
-    url: '/static/arm-hokkaido.jpg',
+    url: '/static/arm-hokkaido.jpg?v=ai',
     width: 1200,
     height: 630,
-    alt: 'Supakorn Thongtra, Software Engineer, against a snowy Hokkaido landscape',
+    alt: 'Supakorn Thongtra, AI Engineer, against a snowy Hokkaido landscape',
   }
 
   return {

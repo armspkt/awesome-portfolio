@@ -17,7 +17,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .type-message {
     --typing-time: 1s;
-    --typing-steps: 14;
+    --typing-steps: 19;
     --caret-width: 0.06em;
     animation: reveal var(--typing-time) steps(var(--typing-steps), end) both;
   }

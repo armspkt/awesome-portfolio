@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useLoader } from '@react-three/fiber'
 import { TextureLoader } from 'three/webgpu'
 import { mix, vec2, vec3, vec4, texture, uv, smoothstep, max } from 'three/tsl'
@@ -7,17 +8,36 @@ import { facade, facadeSlope } from './landmarks'
 
 // Decode before the first GPU upload so the render loop doesn't wait for WebP decoding.
 class SignLoader extends TextureLoader {
-  override load(...[url, ready, progress, error]: Parameters<TextureLoader['load']>) {
-    return super.load(
+  override load(...[url, ready, progress]: Parameters<TextureLoader['load']>) {
+    const pending = super.load(
       url,
       (photo) => {
         const show = () => ready?.(photo)
         photo.image.decode().then(show, show)
       },
       progress,
-      error,
+      // A missing sign during background preload must not take down the visible scene.
+      () => ready?.(pending),
     )
+    return pending
   }
+}
+
+// Panels share photos. Keep the GPU copy across quick round trips through the gallery.
+const users = new WeakMap<Texture, { count: number; timer?: number }>()
+function useSign(src: string) {
+  const photo = useLoader(SignLoader, src)
+  useEffect(() => {
+    if (!photo.image) return () => useLoader.clear(SignLoader, src)
+    const entry = users.get(photo) ?? { count: 0 }
+    window.clearTimeout(entry.timer)
+    entry.count++
+    users.set(photo, entry)
+    return () => {
+      if (--entry.count === 0) entry.timer = window.setTimeout(() => photo.dispose(), 15000)
+    }
+  }, [photo, src])
+  return photo
 }
 
 function wall(side: number, start: number, end: number, y: number, height: number, offset = 0.08) {
@@ -80,8 +100,9 @@ type Lighting = { color: Node<'vec3'>; night: Node<'float'> }
 
 // Both themes use the same mosaic, logo and frame. Only the lower ad crossfades.
 function NeonSign({ color, night }: Lighting) {
-  const photo = useLoader(SignLoader, '/scenes/susukino-led.webp')
-  const day = useLoader(SignLoader, '/scenes/susukino.webp')
+  const photo = useSign('/scenes/susukino-led.webp')
+  const day = useSign('/scenes/susukino.webp')
+  if (!photo.image || !day.image) return null
   const st = uv()
   const pixel = mix(vec2(7, 697), vec2(7, 10), st.y).add(vec2(st.x.mul(mix(287, 282, st.y)), 0))
   const texel = texture(photo, vec2(pixel.x.div(304), pixel.y.div(745).oneMinus()))
@@ -140,7 +161,8 @@ function samplePanel(photo: Texture<HTMLImageElement>, { top, bottom }: Panel) {
 }
 
 function Panels({ src, panels, opacity }: { src: string; panels: Panel[]; opacity?: Node<'float'> }) {
-  const photo = useLoader(SignLoader, src)
+  const photo = useSign(src)
+  if (!photo.image) return null
   return panels.map((panel, i) => {
     const { position, size, yaw = 0 } = panel
     const sample = samplePanel(photo, panel)

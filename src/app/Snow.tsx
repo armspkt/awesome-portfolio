@@ -22,20 +22,36 @@ export default function Snow({ dark }: { dark: boolean }) {
   const [still, setStill] = useState<boolean | null>(null)
   const [unsupported, setUnsupported] = useState(false)
   const [selected, setSelected] = useState(0)
-  const scene = scenes[selected]
-  const next = scenes[wrap(selected + 1)].id
+  const requested = scenes[selected].id
+  const [shown, setShown] = useState<SceneId>('tree')
   const [ready, setReady] = useState(false)
-  const [prepared, setPrepared] = useState<SceneId>()
-  useEffect(() => {
-    if ((!ready && selected === 0) || unsupported || next === 'tree') return
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const [prepared, setPrepared] = useState<SceneId[]>([])
+  const mounted = [...new Set([shown, requested, ...prepared])]
+  // Only one neighbor needs GPU resources. The other keeps its worker result.
+  const warm = prepared.filter((id) => id !== 'hills' && id !== 'tree').at(-1)
 
+  function select(index: number) {
+    if (index === selected) return
+    const id = scenes[index].id
+    setSelected(index)
+    setPrepared(neighbors(index).includes(shown) ? [shown] : [])
+    if (id === 'tree' || id === 'hills') setShown(id)
+  }
+
+  useEffect(() => {
+    if ((!ready && requested === 'tree') || unsupported || requested !== shown) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+    const queue = neighbors(selected).filter((id) => id !== 'tree')
     let timer: number
     let idle: number | undefined
     const prepare = () => {
       if (document.hidden || !navigator.onLine) return
       if (document.querySelector('[data-motion="press"], [data-motion="drag"], [data-motion="snap"]')) return schedule()
-      setPrepared(next)
+      const next = queue.shift()
+      if (!next) return
+      setPrepared((ids) => ids.includes(next) ? ids : [...ids, next])
+      if (queue.length) schedule()
     }
     const schedule = () => {
       window.clearTimeout(timer)
@@ -57,7 +73,7 @@ export default function Snow({ dark }: { dark: boolean }) {
       window.removeEventListener('load', schedule)
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [ready, selected, next, unsupported])
+  }, [ready, selected, shown, requested, unsupported])
   useEffect(() => {
     if (!navigator.gpu) {
       const probe = document.createElement('canvas').getContext('webgl2')
@@ -76,20 +92,20 @@ export default function Snow({ dark }: { dark: boolean }) {
 
   const poster = (
     <>
-      <img className={styles.poster} src={lightFrame.src} alt="" fetchPriority="high" />
-      <img className={styles.poster} src={darkFrame.src} alt="" fetchPriority="high" />
+      <div className={styles.poster} style={{ backgroundImage: `url(${lightFrame.src})` }} />
+      <div className={styles.poster} style={{ backgroundImage: `url(${darkFrame.src})` }} />
     </>
   )
   if (unsupported) return <div aria-hidden="true" className={styles.snow} data-scene="tree">{poster}</div>
 
   return (
     <>
-      <div aria-hidden="true" className={styles.snow} data-scene={scene.id}>
-        {!ready && scene.id === 'tree' && poster}
-        {(scene.id === 'hills' || prepared === 'hills') && (
+      <div aria-hidden="true" className={styles.snow} data-scene={shown}>
+        {!ready && shown === 'tree' && poster}
+        {mounted.includes('hills') && (
           <img
             className={styles.grove}
-            hidden={scene.id !== 'hills'}
+            hidden={shown !== 'hills'}
             src="/scenes/hills.webp"
             alt=""
             decoding="async"
@@ -100,8 +116,11 @@ export default function Snow({ dark }: { dark: boolean }) {
         )}
         {still !== null && (
           <LandscapeCanvas
-            id={scene.id}
-            upcoming={prepared !== scene.id ? prepared : undefined}
+            id={shown}
+            mounted={mounted}
+            warm={warm}
+            requested={requested}
+            onPrepared={setShown}
             onReady={() => setReady(true)}
             dark={dark}
             still={still}
@@ -109,13 +128,17 @@ export default function Snow({ dark }: { dark: boolean }) {
         )}
       </div>
       <div className={styles.controls}>
-        <SceneRing selected={selected} select={setSelected} still={still !== false} />
+        <SceneRing selected={selected} select={select} still={still !== false} />
       </div>
     </>
   )
 }
 
 const wrap = (index: number) => ((index % scenes.length) + scenes.length) % scenes.length
+
+function neighbors(index: number) {
+  return [scenes[wrap(index + 1)].id, scenes[wrap(index - 1)].id]
+}
 
 function SceneRing({ selected, select, still }: { selected: number; select: (index: number) => void; still: boolean }) {
   const ring = useRef<HTMLDivElement>(null!)

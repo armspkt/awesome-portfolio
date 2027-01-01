@@ -125,9 +125,8 @@ body:has(.page) {
   position: absolute;
   inset: 0;
   z-index: 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  background-position: center;
+  background-size: cover;
 }
 
 .theme[data-theme='dark'] .page .poster:first-child,

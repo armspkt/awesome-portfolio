@@ -100,7 +100,10 @@ function Headlight({ vehicle, night }: { vehicle: keyof Traffic; night: ReturnTy
 function WarmGroup({ active, children }: { active: boolean; children: ReactNode }) {
   const group = useRef<Group>(null!)
   const get = useThree((state) => state.get)
+  const compiled = useRef(false)
   useEffect(() => {
+    if (compiled.current) return
+    compiled.current = true
     if (active) return
     const { renderer, camera, scene } = get()
     // Compile the child directly while its parent keeps it out of the live render.
@@ -178,11 +181,14 @@ function Model({
   )
 }
 
-export default function Diorama(props: Props) {
+export default function Diorama({
+  warm,
+  onPrepared,
+  ...props
+}: Props & { warm: boolean; onPrepared?: (place: Place) => void }) {
   const [prepared, setPrepared] = useState<ReturnType<typeof build> | null>()
   useEffect(() => {
-    if (props.active || prepared !== undefined) return
-    // Transfer the buffers once. An early click can still use the synchronous path.
+    if (prepared !== undefined) return
     let worker: Worker
     try {
       worker = new Worker(new URL('./terrain.worker.ts', import.meta.url))
@@ -197,8 +203,11 @@ export default function Diorama(props: Props) {
     }
     worker.postMessage(props.place)
     return () => worker.terminate()
-  }, [props.active, props.place, prepared])
-  if (!props.active && prepared === undefined) return null
+  }, [props.place, prepared])
+  useEffect(() => {
+    if (prepared !== undefined && !props.active) onPrepared?.(props.place)
+  }, [onPrepared, prepared, props.active, props.place])
+  if (prepared === undefined || (!props.active && !warm)) return null
   return <Scene {...props} prepared={prepared ?? undefined} />
 }
 

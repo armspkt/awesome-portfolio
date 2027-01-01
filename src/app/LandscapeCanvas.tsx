@@ -9,6 +9,7 @@ import {
   LinearSRGBColorSpace,
   NoToneMapping,
 } from 'three/webgpu'
+import { qualitySampler } from './quality'
 import { spruce } from './spruce'
 import { useEffect, useRef, useState } from 'react'
 import { Particles } from './Sprites'
@@ -94,9 +95,15 @@ function Landscape({ dark, still, id, paused, onReady }: LandscapeProps & { paus
         samples: 4,
       }),
   )
-  useEffect(() => () => buffer.dispose(), [buffer])
   const [nodes] = useState(() => landscapeNodes(buffer, dark))
   const needsDraw = useRef(true)
+  useEffect(() => {
+    if (!visible) return
+    return () => {
+      needsDraw.current = true
+      buffer.dispose()
+    }
+  }, [buffer, visible])
   const target = useRef({ x: 0, y: 1.96 })
   const invalidate = useThree((state) => state.invalidate)
 
@@ -191,22 +198,15 @@ function ZoomViewport({ id, running }: { id: SceneId; running: boolean }) {
   const size = useThree((state) => state.size)
   const setDpr = useThree((state) => state.setDpr)
   const [quality, setQuality] = useState(1)
-  const sample = useRef({ elapsed: 0, frames: 0, fast: 0 })
+  const sample = useRef(qualitySampler())
   useEffect(() => {
-    sample.current = { elapsed: 0, frames: 0, fast: 0 }
+    sample.current = qualitySampler()
     setQuality(1)
   }, [id, running, size])
   useFrame((_, delta) => {
-    if (!running || quality <= 0.65 || delta <= 0 || delta > 0.1) return
-    const stats = sample.current
-    stats.elapsed += delta
-    stats.frames++
-    if (delta < 0.011) stats.fast++
-    if (stats.elapsed < 1.5) return
-    // Detect high refresh from actual frame intervals, not the device model.
-    const target = stats.fast > stats.frames / 3 ? 120 : 60
-    if (stats.frames / stats.elapsed < target * 0.88) setQuality(Math.max(0.65, quality - 0.2))
-    stats.elapsed = stats.frames = stats.fast = 0
+    if (!running) return
+    const next = sample.current(delta)
+    if (next !== quality) setQuality(next)
   })
   useEffect(() => {
     const view = window.visualViewport
@@ -232,9 +232,17 @@ export default function LandscapeCanvas({
   dark,
   still,
   id,
-  upcoming,
+  mounted,
+  warm,
+  requested,
+  onPrepared,
   onReady,
-}: LandscapeProps & { upcoming?: SceneId }) {
+}: LandscapeProps & {
+  mounted: SceneId[]
+  warm?: SceneId
+  requested: SceneId
+  onPrepared: (place: SceneId) => void
+}) {
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
     const update = () => setHidden(document.hidden)
@@ -257,9 +265,18 @@ export default function LandscapeCanvas({
     >
       <ZoomViewport id={id} running={!hidden && !still} />
       <Landscape paused={hidden} id={id} dark={dark} still={still} onReady={onReady} />
-      {[id, upcoming].map((place) =>
-        place && place !== 'tree' && place !== 'hills' ? (
-          <Diorama key={place} place={place} active={place === id} dark={dark} paused={hidden} still={still} />
+      {mounted.map((place) =>
+        place !== 'tree' && place !== 'hills' ? (
+          <Diorama
+            key={place}
+            place={place}
+            active={place === id}
+            warm={place === warm || place === requested}
+            dark={dark}
+            paused={hidden}
+            still={still}
+            onPrepared={place === requested ? onPrepared : undefined}
+          />
         ) : null,
       )}
       {!still && <Particles paused={hidden} openSky={id === 'tree' || id === 'hills'} />}

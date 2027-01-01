@@ -11,8 +11,9 @@ test('the worker caches a public page for offline use and ignores API requests',
   let online = true
   let release = 1
 
-  const code = await readFile(new URL('../public/service-worker.js', import.meta.url), 'utf8')
+  const code = await readFile(new URL('../src/service-worker.js', import.meta.url), 'utf8')
   vm.runInNewContext(code, {
+    cacheName: 'armm-portfolio-3',
     URL,
     Request,
     Response,
@@ -74,4 +75,33 @@ test('the worker caches a public page for offline use and ignores API requests',
   })
   await warming
   assert.deepEqual(warmed, [origin + '/', origin + '/scenes/thumb-tree-light.webp', origin + '/scenes/thumb-tree-dark.webp'])
+})
+
+test('activation retains one prior build offline and leaves unrelated caches alone', async () => {
+  const origin = 'https://www.armm.dev'
+  const names = ['other-app', 'armm-portfolio-v1', 'armm-portfolio-2', 'armm-portfolio-3']
+  const handlers = {}
+  const worker = await readFile(new URL('../src/service-worker.js', import.meta.url), 'utf8')
+  vm.runInNewContext(worker, {
+    URL, Response, cacheName: 'armm-portfolio-3',
+    self: {
+      location: { origin }, clients: { claim() {} },
+      addEventListener(type, handler) { handlers[type] = handler },
+    },
+    caches: {
+      keys: async () => names,
+      delete: async key => names.splice(names.indexOf(key), 1),
+      open: async key => ({ match: async () => key === 'armm-portfolio-2' ? new Response('offline') : undefined }),
+    },
+    fetch: async () => { throw new TypeError('Offline') },
+  })
+  let result
+  handlers.activate({ waitUntil: promise => (result = promise) })
+  await result
+  assert.deepEqual(names, ['other-app', 'armm-portfolio-2', 'armm-portfolio-3'])
+  handlers.fetch({
+    request: { mode: 'navigate', url: origin + '/', method: 'GET' },
+    respondWith: promise => (result = promise),
+  })
+  assert.equal(await (await result).text(), 'offline')
 })

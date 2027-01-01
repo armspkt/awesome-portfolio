@@ -1,4 +1,3 @@
-const cacheName = 'armm-portfolio-v1'
 const pages = new Set(['/', '/about', '/experience', '/skill'])
 
 function isPublicAsset(path) {
@@ -12,9 +11,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then(async (keys) => {
+      // Retain one offline fallback while the new page warms its versioned chunks.
+      const previous = keys.filter((key) => key.startsWith('armm-portfolio-') && key !== cacheName).at(-1)
       const obsolete = keys.filter(
         (key) =>
-          (key.startsWith('armm-portfolio-') && key !== cacheName) ||
+          (key.startsWith('armm-portfolio-') && key !== cacheName && key !== previous) ||
           (key.startsWith('workbox-') && key.endsWith(self.registration.scope)),
       )
       await Promise.all(obsolete.map((key) => caches.delete(key)))
@@ -34,7 +35,7 @@ self.addEventListener('message', (event) => {
           if (url.origin !== self.location.origin || url.search) return
           if (!pages.has(url.pathname) && !isPublicAsset(url.pathname)) return
 
-          const request = new Request(url, { cache: 'force-cache' })
+          const request = new Request(url, { cache: url.pathname.startsWith('/_next/static/') ? 'force-cache' : 'no-cache' })
           if (!(await cache.match(request))) await cache.add(request)
         }),
       ),
@@ -64,7 +65,11 @@ self.addEventListener('fetch', (event) => {
       },
       async () => {
         const cache = await caches.open(cacheName)
-        return (await cache.match(request)) ?? Response.error()
+        const hit = await cache.match(request)
+        if (hit) return hit
+        const previous = (await caches.keys()).find((key) => key.startsWith('armm-portfolio-') && key !== cacheName)
+        if (previous) return (await (await caches.open(previous)).match(request)) ?? Response.error()
+        return Response.error()
       },
     ),
   )

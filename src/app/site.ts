@@ -22,6 +22,7 @@ export function pageMetadata(path: keyof typeof pageTitles): Metadata {
   return {
     title,
     description,
+    robots: path === '/' ? undefined : { index: false, follow: true },
     alternates: { canonical: path },
     openGraph: {
       title,

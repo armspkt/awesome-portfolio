@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import type { ReactNode } from 'react'
+import { Analytics } from '@vercel/analytics/next'
 import { siteOrigin } from './site'
 import './globals.css'
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body className="font-sans">
         {children}
+        <Analytics />
         {process.env.NODE_ENV === 'production' && (
           <>
             <noscript>

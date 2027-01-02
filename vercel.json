@@ -1,5 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "installCommand": "npx --yes \"$(node -p 'require(\"./package.json\").packageManager')\" install --frozen-lockfile"
+  "framework": "nextjs"
 }
